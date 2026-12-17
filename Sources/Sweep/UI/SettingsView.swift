@@ -20,7 +20,7 @@ struct SettingsView: View {
                 Section("Timer") {
                     Toggle("Keep ringing until I stop the timer", isOn: $timer.keepRinging)
                     HStack {
-                        Text("When off, a soft chime plays once.")
+                        Text("When off, Bubble plays 5 times, then stops.")
                             .font(.caption).foregroundStyle(.secondary)
                         Spacer()
                         Button("Play sound") { FocusTimer.previewChime() }

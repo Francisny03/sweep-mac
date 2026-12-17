@@ -125,31 +125,33 @@ final class FocusTimer {
 
     var isRinging: Bool { beepTask != nil }
 
-    /// Plays the soft chime once, or every few seconds when `keepRinging` is on.
+    /// Plays the end sound (Bubble five times, 1.5 s apart), once or, with `keepRinging`, again and again.
     private func ring() {
         beepTask?.cancel()
-        let repeatChime = keepRinging
+        let again = keepRinging
         beepTask = Task { [weak self] in
             repeat {
                 guard !Task.isCancelled else { return }
                 Chime.play()
-                try? await Task.sleep(for: .seconds(3))
-            } while repeatChime && !Task.isCancelled
+                try? await Task.sleep(for: .seconds(Chime.duration + Chime.pause))
+            } while again && !Task.isCancelled
             if !Task.isCancelled { self?.beepTask = nil }
         }
     }
 
-    /// Plays the chime now, for the setting's preview.
+    /// Plays the end sound now, for the setting's preview.
     static func previewChime() { Chime.play() }
 
     /// Stops the end-of-timer beeps early.
     func silence() {
+        Chime.stop()
         beepTask?.cancel()
         beepTask = nil
         justFinished = false
     }
 
     private func cancelPending() {
+        if beepTask != nil { Chime.stop() }
         beepTask?.cancel()
         beepTask = nil
         finishTask?.cancel()
@@ -178,26 +180,48 @@ extension TimeInterval {
     }
 }
 
-/// A soft three-note chime (E5, G5, C6) made of sine tones with a bell-like fade. Quiet, never harsh.
+/// The timer's end sound, "Bubble": two soft rising blips, played five times with 1.5 s between them.
+/// Built as one sound so the timing is exact.
 enum Chime {
+    static let repeats = 5
+    static let pause = 1.5
+    private static let rate = 44_100.0
+    /// Silence first: Bluetooth headphones that were idle cut the start of a sound.
+    private static let lead = 0.4
+    /// One bubble: (start frequency, start time, length).
+    private static let blips: [(freq: Double, start: Double, length: Double)] = [(440, 0, 0.22), (587.33, 0.24, 0.26)]
+    private static let bubbleLength = 0.55
+
+    static var duration: Double { sound?.duration ?? 0 }
+
     private static let sound: NSSound? = {
-        let rate = 44_100.0
-        // A short lead-in of silence: Bluetooth headphones that were idle cut the start of a sound.
-        let lead = 0.4
-        let notes: [(freq: Double, start: Double)] = [(659.25, lead), (783.99, lead + 0.18), (1046.5, lead + 0.36)]
-        let length = lead + 2.0
-        var samples = [Float](repeating: 0, count: Int(rate * length))
-        for note in notes {
-            let begin = Int(note.start * rate)
-            for i in begin..<samples.count {
-                let t = Double(i - begin) / rate
-                let attack = min(1, t / 0.012)                  // no click at the start
-                let decay = exp(-t * 2.4)                       // bell-like fade
-                let tone = sin(2 * .pi * note.freq * t) + 0.25 * sin(2 * .pi * note.freq * 2 * t)
-                samples[i] += Float(tone * attack * decay * 0.3)
-            }
+        let total = lead + Double(repeats) * bubbleLength + Double(repeats - 1) * pause
+        var samples = [Float](repeating: 0, count: Int(rate * total))
+        for n in 0..<repeats {
+            let offset = lead + Double(n) * (bubbleLength + pause)
+            for blip in blips { add(blip, at: offset + blip.start, into: &samples) }
         }
-        // 16-bit mono WAV in memory.
+        return NSSound(data: wav(samples))
+    }()
+
+    /// A sine that glides up by half an octave, with a quick attack and a soft fade.
+    private static func add(_ blip: (freq: Double, start: Double, length: Double), at time: Double, into samples: inout [Float]) {
+        let decay = blip.length / 2.5
+        let glide = blip.length * 0.8
+        let end = blip.length + decay * 3
+        let first = Int(time * rate)
+        var phase = 0.0
+        for i in 0..<Int(end * rate) where first + i < samples.count {
+            let t = Double(i) / rate
+            let freq = blip.freq * pow(1.5, min(t, glide) / glide)
+            phase += 2 * .pi * freq / rate
+            let env = t < 0.01 ? t / 0.01 : exp(-(t - 0.01) / decay)
+            samples[first + i] += Float(sin(phase) * env * 0.45)
+        }
+    }
+
+    /// 16-bit mono WAV in memory.
+    private static func wav(_ samples: [Float]) -> Data {
         var data = Data()
         func append<T: FixedWidthInteger>(_ v: T) { var x = v.littleEndian; data.append(Data(bytes: &x, count: MemoryLayout<T>.size)) }
         let pcm = samples.map { Int16(max(-1, min(1, $0)) * Float(Int16.max)) }
@@ -206,12 +230,14 @@ enum Chime {
         append(UInt32(rate)); append(UInt32(rate * 2)); append(UInt16(2)); append(UInt16(16))
         data.append("data".data(using: .ascii)!); append(UInt32(pcm.count * 2))
         pcm.forEach { append($0) }
-        return NSSound(data: data)
-    }()
+        return data
+    }
 
     static func play() {
         guard let sound else { return }
         sound.stop()
         sound.play()
     }
+
+    static func stop() { sound?.stop() }
 }
