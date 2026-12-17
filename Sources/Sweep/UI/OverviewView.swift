@@ -40,6 +40,7 @@ struct OverviewView: View {
                     Text(diskMessage)
                         .font(.title3).foregroundStyle(.white.opacity(0.78))
                         .fixedSize(horizontal: false, vertical: true)
+                    if warmth >= 0.5 { lowSpaceAlert }
                     HStack(spacing: 24) {
                         stat("Used", model.disk.used.formattedBytes)
                         stat("Total", model.disk.total.formattedBytes)
@@ -51,22 +52,40 @@ struct OverviewView: View {
                     automationLine.padding(.top, 6)
                 }
                 .frame(maxWidth: 420, alignment: .leading)
-                DiskRing(usage: model.disk, palette: palette, size: 210)
+                DiskRing(usage: model.disk, palette: palette, size: 210, warmth: warmth)
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 40)
             Spacer()
-            BigRoundButton(title: "Scan", caption: "System, developer and project junk", palette: palette) {
+            BigRoundButton(title: "Scan", caption: "System, developer and project junk", palette: palette,
+                           alert: warmth >= 0.5) {
                 Task { await model.smartScan() }
             }
             .padding(.bottom, 32)
         }
+        .background { WarmGlow(warmth: warmth, center: UnitPoint(x: 0.7, y: 0.44), reach: 760) }
+        .animation(.easeInOut(duration: 0.8), value: warmth)
+    }
+
+    private var warmth: Double { model.warmth() }
+
+    private var lowSpaceAlert: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.coral)
+            Text("Only \(model.disk.free.formattedBytes) left. macOS can slow down and updates may fail.")
+                .foregroundStyle(.white.opacity(0.9))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.callout)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.1)))
     }
 
     private var greeting: String {
-        let freeGB = Double(model.disk.free) / 1e9
-        if freeGB < 10 { return "Running out of room" }
-        if freeGB < 40 { return "Time for a tidy-up" }
+        if warmth >= 0.5 { return "Running out of room" }
+        if warmth > 0 { return "Time for a tidy-up" }
         return "Looking good"
     }
 

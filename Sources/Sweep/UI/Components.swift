@@ -8,6 +8,8 @@ struct BigRoundButton: View {
     var symbol: String? = nil
     let palette: Palette
     var enabled = true
+    /// Coral rings that pulse around the button when the disk is nearly full.
+    var alert = false
     let action: () -> Void
     @State private var hovering = false
 
@@ -15,7 +17,8 @@ struct BigRoundButton: View {
         VStack(spacing: 10) {
             Button(action: action) {
                 ZStack {
-                    Circle().strokeBorder(.white.opacity(0.22), lineWidth: 1)
+                    if alert { PulseRings().frame(width: 118, height: 118) }
+                    Circle().strokeBorder(alert ? Color.coral.opacity(0.5) : .white.opacity(0.22), lineWidth: 1)
                         .frame(width: 118, height: 118)
                     Circle()
                         .fill(.white)
@@ -126,6 +129,8 @@ struct DiskRing: View {
     let usage: Disk.Usage
     let palette: Palette
     var size: CGFloat = 200
+    /// 0 to 1: how far the ring has turned from gold to coral.
+    var warmth: Double = 0
 
     var body: some View {
         ZStack {
@@ -135,9 +140,16 @@ struct DiskRing: View {
                 .stroke(AngularGradient(colors: [palette.accent, .white, palette.accent], center: .center),
                         style: StrokeStyle(lineWidth: 14, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+            Circle()
+                .trim(from: 0, to: usage.usedFraction)
+                .stroke(AngularGradient(colors: [.coral, Color(hex: 0xF6D3C4), .coral], center: .center),
+                        style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .opacity(warmth)
             VStack(spacing: 2) {
                 Text(usage.free.formattedBytes)
                     .font(.rounded(30, .semibold)).monospacedDigit()
+                    .foregroundStyle(warmth >= 0.5 ? Color(hex: 0xF2A487) : .white)
                 Text("available").font(.callout).foregroundStyle(.white.opacity(0.65))
             }
         }
@@ -251,5 +263,45 @@ struct Spinner: View {
                 .stroke(color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                 .rotationEffect(.degrees((t / period).truncatingRemainder(dividingBy: 1) * 360))
         }
+    }
+}
+
+extension Color {
+    /// Sweep's warning colour, used when the disk is nearly full.
+    static let coral = Color(hex: 0xE88A6A)
+}
+
+/// Bordeaux glow that grows with disk warmth, from nothing to almost the whole view.
+struct WarmGlow: View {
+    let warmth: Double
+    var center = UnitPoint(x: 0.62, y: 0.24)
+    var reach: CGFloat = 480
+
+    var body: some View {
+        RadialGradient(
+            colors: [Color(hex: 0x7A3A30).opacity(0.95 * warmth), Color(hex: 0x6A3A34).opacity(0.6 * warmth), .clear],
+            center: center, startRadius: 0, endRadius: max(1, reach * (0.15 + 0.85 * warmth))
+        )
+        .allowsHitTesting(false)
+    }
+}
+
+/// Two coral rings that expand and fade, one after the other. Still when Reduce Motion is on.
+struct PulseRings: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var on = false
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<2, id: \.self) { i in
+                Circle()
+                    .stroke(Color.coral, lineWidth: 2)
+                    .scaleEffect(reduceMotion ? 1 : (on ? 1.35 : 1))
+                    .opacity(reduceMotion ? 0.35 : (on ? 0 : 0.55))
+                    .animation(reduceMotion ? nil : .easeOut(duration: 2.2).repeatForever(autoreverses: false).delay(Double(i) * 1.1), value: on)
+            }
+        }
+        .allowsHitTesting(false)
+        .onAppear { on = true }
     }
 }

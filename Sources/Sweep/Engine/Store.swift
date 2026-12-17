@@ -134,6 +134,17 @@ enum Disk {
         let free: Int64
         var used: Int64 { total - free }
         var usedFraction: Double { total > 0 ? Double(used) / Double(total) : 0 }
+
+        /// How close the disk is to full, from 0 (plenty of room) to 1 (almost nothing left).
+        /// It starts at 10% free, kept between 20 and 80 GB (or at the auto-clean threshold
+        /// when that is higher), and reaches 1 at 3 GB: macOS needs about that much on any Mac.
+        func warmth(autoCleanGB: Int? = nil) -> Double {
+            let gb = 1_000_000_000.0
+            var start = min(80, max(20, 0.10 * Double(total) / gb))
+            if let autoCleanGB { start = max(start, Double(autoCleanGB)) }
+            let end = 3.0
+            return min(1, max(0, (start - Double(free) / gb) / (start - end)))
+        }
     }
 
     static func usage() -> Usage {

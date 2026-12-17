@@ -139,6 +139,11 @@ final class AppModel {
 
     func state(_ module: Module) -> ModuleState { states[module]! }
 
+    /// Disk warmth for the low-space look, taking the auto-clean threshold into account.
+    func warmth(_ usage: Disk.Usage? = nil) -> Double {
+        (usage ?? disk).warmth(autoCleanGB: config.lowSpaceEnabled ? config.lowSpaceThresholdGB : nil)
+    }
+
     func refreshDisk() {
         disk = Disk.usage()
         history = Store.loadHistory()

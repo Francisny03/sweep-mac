@@ -64,7 +64,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         AppWindows.closePanel = { [weak self] in self?.close() }
         updateLabel()
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.updateLabel() }
+            Task { @MainActor in self?.tick() }
         }
     }
 
@@ -137,8 +137,18 @@ final class StatusBarController: NSObject, NSWindowDelegate {
     }
 
 
+    private var ticks = 0
+
+    private func tick() {
+        ticks += 1
+        // Free space changes slowly: check it once a minute for the warning dot.
+        if ticks % 60 == 0 { model.disk = Disk.usage() }
+        updateLabel()
+    }
+
     private func updateLabel() {
         guard let button = item.button else { return }
+        let lowSpace = model.warmth() >= 0.5
         let symbol: String
         var title = ""
         if timer.endDate != nil {
@@ -150,16 +160,41 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         } else {
             symbol = "sparkles"
         }
-        if button.image?.name() != symbol {
-            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Sweep")
-            image?.isTemplate = true
-            image?.setName(symbol)
+        let name = symbol + (lowSpace ? ".dot" : "")
+        if button.image?.name() != name {
+            let image = lowSpace ? Self.withDot(symbol) : NSImage(systemSymbolName: symbol, accessibilityDescription: "Sweep")
+            image?.isTemplate = !lowSpace
+            image?.setName(name)
             button.image = image
+            button.setAccessibilityLabel(lowSpace ? "Sweep, disk almost full" : "Sweep")
         }
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         let text = title.isEmpty ? "" : " " + title
         if button.attributedTitle.string != text {
             button.attributedTitle = NSAttributedString(string: text, attributes: [.font: font])
+        }
+    }
+
+    /// The menu bar symbol in the menu bar's own text colour, with a small coral dot at the top right.
+    private static func withDot(_ symbol: String) -> NSImage? {
+        guard let base = NSImage(systemSymbolName: symbol, accessibilityDescription: "Sweep") else { return nil }
+        let size = base.size
+        return NSImage(size: size, flipped: false) { rect in
+            let tinted = NSImage(size: size, flipped: false) { r in
+                base.draw(in: r)
+                NSColor.labelColor.set()
+                r.fill(using: .sourceAtop)
+                return true
+            }
+            tinted.draw(in: rect)
+            let d: CGFloat = 6
+            let dot = NSRect(x: rect.maxX - d, y: rect.maxY - d, width: d, height: d)
+            NSGraphicsContext.current?.compositingOperation = .clear
+            NSBezierPath(ovalIn: dot.insetBy(dx: -1.5, dy: -1.5)).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            NSColor(red: 0xE8 / 255, green: 0x8A / 255, blue: 0x6A / 255, alpha: 1).setFill()
+            NSBezierPath(ovalIn: dot).fill()
+            return true
         }
     }
 }

@@ -29,7 +29,8 @@ struct MenuBarPanel: View {
         }
         .padding(16)
         .frame(width: 360)
-        .background(PanelBackground(palette: palette))
+        .background(PanelBackground(palette: palette, warmth: warmth))
+        .animation(.easeInOut(duration: 0.8), value: warmth)
         .environment(\.colorScheme, .dark)
         .onAppear {
             stats.start()
@@ -40,13 +41,14 @@ struct MenuBarPanel: View {
 
     // MARK: Header
 
+    /// Same rule as Smart Care: red starts at 10% free (20 to 80 GB) and fills by 3 GB.
+    private var warmth: Double { model.warmth(stats.disk) }
+
     private var health: (word: String, color: Color, line: String) {
-        let freeGB = Double(stats.disk.free) / 1_000_000_000
-        let limit = Double(model.config.lowSpaceThresholdGB)
-        if freeGB < min(limit, 10) || stats.disk.usedFraction > 0.97 {
-            return ("Low space", Color(hex: 0xE88A6A), "Your disk is almost full")
+        if warmth >= 0.5 {
+            return ("Low space", .coral, "Your disk is almost full")
         }
-        if freeGB < max(limit, 20) || stats.memoryPressure > 80 {
+        if warmth > 0 || stats.memoryPressure > 80 {
             return ("Fair", Color(hex: 0xE9C27A), "A clean-up would help")
         }
         return ("Good", Color(hex: 0x8FD6C4), "Everything looks fine")
@@ -73,12 +75,12 @@ struct MenuBarPanel: View {
 
     private var diskCard: some View {
         let free = stats.disk.free
-        let low = Double(free) / 1_000_000_000 < Double(model.config.lowSpaceThresholdGB)
+        let low = warmth >= 0.5
         return StatCard(symbol: "internaldrive", color: palette.accent, title: "Macintosh HD") {
             Text("\(free.formattedBytes) free")
-                .foregroundStyle(low ? Color(hex: 0xE88A6A) : .white.opacity(0.65))
+                .foregroundStyle(low ? Color.coral : .white.opacity(0.65))
         } action: {
-            CardAction(title: "Free Up") { freeUp() }
+            CardAction(title: "Free Up", primary: low) { freeUp() }
         }
     }
 
@@ -367,9 +369,8 @@ struct MenuBarPanel: View {
 
     private var tip: Tip {
         let c = model.config
-        let freeGB = Double(stats.disk.free) / 1_000_000_000
         let lastClean = model.history.first?.date
-        if freeGB < Double(max(c.lowSpaceThresholdGB, 20)) {
+        if warmth > 0 {
             return Tip(symbol: "sparkles", title: "Make some room",
                        body: "Only \(stats.disk.free.formattedBytes) left. Smart Care finds caches, build folders and old dependencies you can remove.",
                        button: "Scan now", run: freeUp)
@@ -536,17 +537,19 @@ private struct Meter: View {
 
 private struct CardAction: View {
     let title: String
+    /// Solid white when it is the thing to do now.
+    var primary = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title)
                 .font(.rounded(12.5, .semibold))
-                .foregroundStyle(.white.opacity(0.92))
+                .foregroundStyle(primary ? Color(hex: 0x0A1C1F) : .white.opacity(0.92))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(.white.opacity(0.14), in: Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
+                .background(primary ? AnyShapeStyle(.white) : AnyShapeStyle(.white.opacity(0.14)), in: Capsule())
+                .overlay(Capsule().strokeBorder(.white.opacity(primary ? 0 : 0.12)))
         }
         .buttonStyle(.plain)
     }
@@ -606,6 +609,7 @@ private struct TightLabel: LabelStyle {
 /// The app's Smart Care gradient and grain, sized for the panel.
 private struct PanelBackground: View {
     let palette: Palette
+    var warmth: Double = 0
 
     var body: some View {
         ZStack {
@@ -622,6 +626,7 @@ private struct PanelBackground: View {
                     palette.mid.mix(with: palette.accent, by: 0.3), palette.mid, palette.deep,
                 ]
             )
+            WarmGlow(warmth: warmth, center: UnitPoint(x: 0.62, y: 0.24), reach: 520)
             LinearGradient(colors: [.black.opacity(0.15), .clear, .black.opacity(0.3)], startPoint: .top, endPoint: .bottom)
             Rectangle()
                 .fill(ImagePaint(image: Image(nsImage: Grain.image), scale: 0.5))
