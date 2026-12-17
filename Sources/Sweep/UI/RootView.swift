@@ -3,6 +3,7 @@ import AppKit
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @State private var updates = Updates.shared
 
     var body: some View {
         ZStack {
@@ -18,6 +19,9 @@ struct RootView: View {
         }
         .preferredColorScheme(.dark)
         .frame(minWidth: 980, minHeight: 660)
+        .sheet(isPresented: $updates.showWhatsNew) {
+            if let release = updates.available ?? updates.newer { WhatsNewSheet(release: release) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshDisk()
         }
@@ -87,6 +91,7 @@ struct Sidebar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .pointerStyle(.link)
     }
 
     @ViewBuilder
@@ -113,6 +118,7 @@ struct Sidebar: View {
                     Image(systemName: "gearshape").foregroundStyle(.white.opacity(0.7))
                 }
                 .buttonStyle(.plain)
+                .pointerStyle(.link)
                 .help("Settings")
             }
             GeometryReader { geo in

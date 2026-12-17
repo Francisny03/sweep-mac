@@ -37,6 +37,7 @@ struct BigRoundButton: View {
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .pointerStyle(.link)
             .disabled(!enabled)
             .onHover { hovering = $0 }
             .animation(.spring(duration: 0.25), value: hovering)
@@ -99,6 +100,7 @@ struct SecondaryButton: View {
             .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
         }
         .buttonStyle(.plain)
+        .pointerStyle(.link)
     }
 }
 

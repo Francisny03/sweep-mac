@@ -4,6 +4,8 @@ import CoreBluetooth
 /// Reads the standard Bluetooth LE Battery Service (0x180F) of devices already connected to this Mac.
 /// Covers devices that share their battery over LE (many phones, earbuds and mice); classic-only devices don't.
 final class BLEBattery: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
+    /// One reader for the whole app, so macOS asks for Bluetooth only once.
+    static let shared = BLEBattery()
     private static let batteryService = CBUUID(string: "180F")
     private static let batteryLevel = CBUUID(string: "2A19")
 

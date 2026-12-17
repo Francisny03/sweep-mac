@@ -31,6 +31,8 @@ xattr -dr com.apple.quarantine /Applications/Sweep.app
 
 To let Sweep measure and empty the Trash, give it Full Disk Access in the same settings pane. The first time you open the menu bar panel, macOS asks whether Sweep may use Bluetooth: allow it to see your devices' battery levels. It also asks once for Location: macOS shares the Wi‑Fi network's name only with apps allowed to use Location, and Sweep never reads where you are.
 
+Sweep checks GitHub for a newer release at launch and once a day. The request is anonymous and sends nothing about your Mac. When a new version is out, a blue dot appears on the menu bar icon and a notice shows in Smart Care and the menu bar panel.
+
 ## Build from source
 
 Needs the Xcode command line tools.

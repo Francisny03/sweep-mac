@@ -15,6 +15,7 @@ struct MenuBarPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
+            if let release = Updates.shared.available { UpdateCard(release: release) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 diskCard
                 memoryCard
@@ -163,6 +164,7 @@ struct MenuBarPanel: View {
                     .monospacedDigit()
                 }
                 .buttonStyle(.plain)
+                .pointerStyle(.link)
                 .help("Test again")
             }
         }
@@ -185,6 +187,7 @@ struct MenuBarPanel: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .pointerStyle(.link)
                     .help(timer.isActive ? "Stop timer" : "Back")
                 }
             }
@@ -355,6 +358,7 @@ struct MenuBarPanel: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .pointerStyle(.link)
     }
 
     // MARK: Suggestion
@@ -417,6 +421,7 @@ struct MenuBarPanel: View {
                                 .background(.white, in: Capsule())
                         }
                         .buttonStyle(.plain)
+                        .pointerStyle(.link)
                     }
                     .padding(.top, 4)
                 }
@@ -436,6 +441,7 @@ struct MenuBarPanel: View {
                 Text("Open Sweep").font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.9))
             }
             .buttonStyle(.plain)
+            .pointerStyle(.link)
             Spacer()
             FooterIcon(symbol: "gearshape", help: "Settings") { AppWindows.openSettings() }
         }
@@ -552,6 +558,7 @@ private struct CardAction: View {
                 .overlay(Capsule().strokeBorder(.white.opacity(primary ? 0 : 0.12)))
         }
         .buttonStyle(.plain)
+        .pointerStyle(.link)
     }
 }
 
@@ -577,6 +584,7 @@ private struct PresetButton: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .pointerStyle(.link)
     }
 }
 
@@ -593,6 +601,7 @@ private struct FooterIcon: View {
                 .glass(radius: 9)
         }
         .buttonStyle(.plain)
+        .pointerStyle(.link)
         .help(help)
     }
 }

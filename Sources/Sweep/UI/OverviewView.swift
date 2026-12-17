@@ -33,6 +33,12 @@ struct OverviewView: View {
 
     private var idle: some View {
         VStack(spacing: 0) {
+            if let release = Updates.shared.available {
+                UpdateBar(release: release)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 16)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
             Spacer()
             HStack(spacing: 56) {
                 VStack(alignment: .leading, spacing: 14) {
@@ -65,6 +71,7 @@ struct OverviewView: View {
         }
         .background { WarmGlow(warmth: warmth, center: UnitPoint(x: 0.7, y: 0.44), reach: 760) }
         .animation(.easeInOut(duration: 0.8), value: warmth)
+        .animation(.easeInOut(duration: 0.3), value: Updates.shared.available)
     }
 
     private var warmth: Double { model.warmth() }
@@ -121,6 +128,7 @@ struct OverviewView: View {
             .font(.callout)
         }
         .buttonStyle(.plain)
+        .pointerStyle(.link)
     }
 
     private var results: some View {
@@ -184,5 +192,6 @@ struct OverviewView: View {
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.1)))
         }
         .buttonStyle(.plain)
+        .pointerStyle(.link)
     }
 }

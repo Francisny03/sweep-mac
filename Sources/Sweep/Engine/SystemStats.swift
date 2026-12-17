@@ -46,7 +46,7 @@ final class SystemStats {
     private var lastTicks: [UInt32]?
     private var lastNet: (down: UInt64, up: UInt64, at: Date)?
     private var lastDeviceRead = Date.distantPast
-    private let ble = BLEBattery()
+    private let ble = BLEBattery.shared
     private var bleLevels: [String: Int] = [:]
     private var profilerDevices: [BluetoothDevice] = []
 

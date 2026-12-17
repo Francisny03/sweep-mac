@@ -62,6 +62,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
             button.imagePosition = .imageLeading
         }
         AppWindows.closePanel = { [weak self] in self?.close() }
+        Updates.shared.start()
         updateLabel()
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -149,6 +150,9 @@ final class StatusBarController: NSObject, NSWindowDelegate {
     private func updateLabel() {
         guard let button = item.button else { return }
         let lowSpace = model.warmth() >= 0.5
+        // Coral (disk almost full) wins over blue (new version).
+        let dot: NSColor? = lowSpace ? NSColor(red: 0xE8 / 255, green: 0x8A / 255, blue: 0x6A / 255, alpha: 1)
+            : Updates.shared.available != nil ? NSColor(red: 0x6E / 255, green: 0x9B / 255, blue: 0xF5 / 255, alpha: 1) : nil
         let symbol: String
         var title = ""
         if timer.endDate != nil {
@@ -160,13 +164,13 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         } else {
             symbol = "sparkles"
         }
-        let name = symbol + (lowSpace ? ".dot" : "")
+        let name = symbol + (lowSpace ? ".low" : dot != nil ? ".update" : "")
         if button.image?.name() != name {
-            let image = lowSpace ? Self.withDot(symbol) : NSImage(systemSymbolName: symbol, accessibilityDescription: "Sweep")
-            image?.isTemplate = !lowSpace
+            let image = dot.map { Self.withDot(symbol, color: $0) } ?? NSImage(systemSymbolName: symbol, accessibilityDescription: "Sweep")
+            image?.isTemplate = dot == nil
             image?.setName(name)
             button.image = image
-            button.setAccessibilityLabel(lowSpace ? "Sweep, disk almost full" : "Sweep")
+            button.setAccessibilityLabel(lowSpace ? "Sweep, disk almost full" : dot != nil ? "Sweep, update available" : "Sweep")
         }
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         let text = title.isEmpty ? "" : " " + title
@@ -175,8 +179,8 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// The menu bar symbol in the menu bar's own text colour, with a small coral dot at the top right.
-    private static func withDot(_ symbol: String) -> NSImage? {
+    /// The menu bar symbol in the menu bar's own text colour, with a small coloured dot at the top right.
+    private static func withDot(_ symbol: String, color: NSColor) -> NSImage? {
         guard let base = NSImage(systemSymbolName: symbol, accessibilityDescription: "Sweep") else { return nil }
         let size = base.size
         return NSImage(size: size, flipped: false) { rect in
@@ -192,7 +196,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
             NSGraphicsContext.current?.compositingOperation = .clear
             NSBezierPath(ovalIn: dot.insetBy(dx: -1.5, dy: -1.5)).fill()
             NSGraphicsContext.current?.compositingOperation = .sourceOver
-            NSColor(red: 0xE8 / 255, green: 0x8A / 255, blue: 0x6A / 255, alpha: 1).setFill()
+            color.setFill()
             NSBezierPath(ovalIn: dot).fill()
             return true
         }

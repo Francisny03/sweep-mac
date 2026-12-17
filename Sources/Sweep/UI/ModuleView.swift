@@ -64,6 +64,7 @@ struct IntroView: View {
                                 .foregroundStyle(palette.accent)
                         }
                         .buttonStyle(.plain)
+                        .pointerStyle(.link)
                         .padding(.top, 4)
                     }
                 }
@@ -234,6 +235,7 @@ struct ItemRow: View {
                     CheckCircle(state: checkState, palette: palette)
                 }
                 .buttonStyle(.plain)
+                .pointerStyle(.link)
                 .help(checkState == false ? "Remove all of it" : "Don't remove")
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .bold))
@@ -302,6 +304,7 @@ struct ItemRow: View {
                                     CheckCircle(state: isChildSelected(entry.url), palette: palette)
                                 }
                                 .buttonStyle(.plain)
+                                .pointerStyle(.link)
                                 .help("Remove only this one")
                                 Image(systemName: entry.isDirectory ? "folder" : "doc")
                                     .frame(width: 16).foregroundStyle(.white.opacity(0.6))

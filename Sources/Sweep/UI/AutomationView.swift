@@ -141,6 +141,7 @@ struct AutomationView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .pointerStyle(.link)
                 }
                 .font(.callout)
                 HStack(spacing: 18) {
@@ -175,6 +176,7 @@ struct AutomationView: View {
             }
         }
         .buttonStyle(.plain)
+        .pointerStyle(.link)
     }
 
     private var historyCard: some View {
