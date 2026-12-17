@@ -3,9 +3,11 @@ import AppKit
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(FocusTimer.self) private var timer
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var timer = timer
         TabView {
             Form {
                 Picker("When cleaning junk", selection: $model.config.deletionMode) {
@@ -15,6 +17,15 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Stepper("Large files: bigger than \(model.config.largeFileMinimumMB) MB",
                         value: $model.config.largeFileMinimumMB, in: 100...10_000, step: 100)
+                Section("Timer") {
+                    Toggle("Keep ringing until I stop the timer", isOn: $timer.keepRinging)
+                    HStack {
+                        Text("When off, a soft chime plays once.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Play sound") { FocusTimer.previewChime() }
+                    }
+                }
             }
             .formStyle(.grouped)
             .tabItem { Label("General", systemImage: "gearshape") }

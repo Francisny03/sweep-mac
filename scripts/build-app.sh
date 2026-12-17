@@ -31,6 +31,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>Sweep</string>
   <key>CFBundleDisplayName</key><string>Sweep</string>
   <key>CFBundleIdentifier</key><string>com.sweep.app</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Sweep reads the battery level of your connected Bluetooth devices to show it in the menu bar panel.</string>
   <key>CFBundleExecutable</key><string>Sweep</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
