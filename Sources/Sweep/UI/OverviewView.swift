@@ -4,6 +4,7 @@ struct OverviewView: View {
     @Environment(AppModel.self) private var model
     private let palette = Palette.of(.overview)
     @State private var warnUsed = false
+    @AppStorage(CrashReports.noticeSeenKey) private var crashNoticeSeen = false
 
     var body: some View {
         Group {
@@ -40,6 +41,9 @@ struct OverviewView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
             Spacer()
+            if !crashNoticeSeen {
+                crashNotice.padding(.horizontal, 40).padding(.bottom, 20)
+            }
             HStack(spacing: 56) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(greeting).font(.rounded(40, .bold))
@@ -75,6 +79,33 @@ struct OverviewView: View {
     }
 
     private var warmth: Double { model.warmth() }
+
+    /// Shown once: says that crash reports are on, and where to turn them off.
+    private var crashNotice: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "lock.shield").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+            Text("If Sweep crashes, it sends an anonymous report so it can be fixed. Never your files or anything about you.")
+                .foregroundStyle(.white.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button("Settings") { AppWindows.openSettings(); crashNoticeSeen = true }
+                .buttonStyle(.plain)
+                .pointerStyle(.link)
+                .foregroundStyle(.white.opacity(0.75))
+            Button { crashNoticeSeen = true } label: {
+                Text("OK").fontWeight(.semibold).foregroundStyle(palette.deep)
+                    .padding(.horizontal, 14).padding(.vertical, 5)
+                    .background(.white, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .pointerStyle(.link)
+        }
+        .font(.callout)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(maxWidth: 760)
+        .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.1)))
+    }
 
     private var lowSpaceAlert: some View {
         HStack(alignment: .top, spacing: 10) {

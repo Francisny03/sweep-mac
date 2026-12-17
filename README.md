@@ -33,6 +33,8 @@ To let Sweep measure and empty the Trash, give it Full Disk Access in the same s
 
 Sweep checks GitHub for a newer release at launch and once a day. The request is anonymous and sends nothing about your Mac. When a new version is out, a blue dot appears on the menu bar icon and a notice shows in Smart Care and the menu bar panel.
 
+If Sweep crashes, it sends an anonymous report to [Sentry](https://sentry.io) so the bug can be fixed: the stack trace and the versions of Sweep and macOS. It never sends your files, folder names, your Mac's name or anything about you. Turn it off in Settings › General › Privacy.
+
 ## Build from source
 
 Needs the Xcode command line tools.

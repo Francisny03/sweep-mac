@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 
 struct SettingsView: View {
+    @AppStorage(CrashReports.enabledKey) private var sendCrashReports = true
     @Environment(AppModel.self) private var model
     @Environment(FocusTimer.self) private var timer
 
@@ -25,6 +26,15 @@ struct SettingsView: View {
                         Spacer()
                         Button("Play sound") { FocusTimer.previewChime() }
                     }
+                }
+                Section("Privacy") {
+                    Toggle("Send anonymous crash reports", isOn: Binding(
+                        get: { sendCrashReports },
+                        set: { sendCrashReports = $0; CrashReports.isEnabled = $0 }
+                    ))
+                    Text("If Sweep crashes, it sends what went wrong in its code to its developer, with the versions of Sweep and macOS. Never your files, folder names, Mac name or anything about you.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .formStyle(.grouped)

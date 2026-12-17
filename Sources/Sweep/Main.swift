@@ -4,6 +4,7 @@ import AppKit
 @main
 enum Main {
     static func main() {
+        CrashReports.start()
         if CommandLine.arguments.contains("--auto") {
             // Launched by the LaunchAgent: decide, clean if needed, exit. No UI.
             let done = DispatchSemaphore(value: 0)
