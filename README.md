@@ -10,6 +10,7 @@ A native macOS cleaner for the junk that piles up on a developer's Mac. Written 
 - **Project Cleanup**: `node_modules`, Flutter `build` and `.dart_tool`, `Pods`, Android `build` / `.gradle`, Rust `target`, `.next`, `.nuxt`, `.turbo`. Projects you haven't touched for 30+ days are preselected.
 - **Large Files**: files over 500 MB in your home folder. These always go to the Trash.
 - **Automation**: clean on a schedule (daily, weekly or monthly) and/or when free space drops below a limit.
+- **Menu bar panel**: click ✨ for live Mac health (disk, memory pressure, battery, CPU load and temperature), Wi‑Fi with a speed test, connected Bluetooth devices and their battery, and a timer. The timer keeps running when the panel closes, shows its countdown in the menu bar, and ends with a soft "Bubble" sound played five times.
 
 ## Careful by design
 
@@ -28,7 +29,7 @@ Sweep isn't notarized by Apple yet, so the first launch is blocked. Open **Syste
 xattr -dr com.apple.quarantine /Applications/Sweep.app
 ```
 
-To let Sweep measure and empty the Trash, give it Full Disk Access in the same settings pane.
+To let Sweep measure and empty the Trash, give it Full Disk Access in the same settings pane. The first time you open the menu bar panel, macOS asks whether Sweep may use Bluetooth: allow it to see your devices' battery levels.
 
 ## Build from source
 
