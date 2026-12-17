@@ -1,0 +1,7 @@
+.build/
+dist/
+site/
+.impeccable/
+.swiftpm/
+*.dmg
+.DS_Store

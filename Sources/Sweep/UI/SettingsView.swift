@@ -1,0 +1,72 @@
+import SwiftUI
+import AppKit
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        TabView {
+            Form {
+                Picker("When cleaning junk", selection: $model.config.deletionMode) {
+                    ForEach(DeletionMode.allCases) { Text($0.label).tag($0) }
+                }
+                Text("Caches and build folders are rebuilt by your tools, so deleting them permanently is safe and frees space right away. Large files always go to the Trash.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Stepper("Large files: bigger than \(model.config.largeFileMinimumMB) MB",
+                        value: $model.config.largeFileMinimumMB, in: 100...10_000, step: 100)
+            }
+            .formStyle(.grouped)
+            .tabItem { Label("General", systemImage: "gearshape") }
+
+            Form {
+                Section("Folders to search for projects") {
+                    List {
+                        ForEach(model.config.projectRoots, id: \.self) { root in
+                            HStack {
+                                Image(systemName: "folder")
+                                Text(root)
+                                Spacer()
+                                Button {
+                                    model.config.projectRoots.removeAll { $0 == root }
+                                } label: { Image(systemName: "minus.circle") }
+                                    .buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                    Button("Add Folder…") { addFolder() }
+                }
+                Section("Rebuildable folders to look for") {
+                    ForEach(ArtifactKind.allCases) { kind in
+                        Toggle(kind.label, isOn: Binding(
+                            get: { model.config.artifactKinds.contains(kind) },
+                            set: { on in
+                                if on { model.config.artifactKinds.insert(kind) } else { model.config.artifactKinds.remove(kind) }
+                            }))
+                    }
+                }
+                Section {
+                    Stepper("Inactive after \(model.config.inactiveDays) days", value: $model.config.inactiveDays, in: 1...365)
+                    Text("Projects you have not touched for this long are selected automatically after a scan and included in automatic cleans.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .formStyle(.grouped)
+            .tabItem { Label("Projects", systemImage: "shippingbox") }
+        }
+        .frame(width: 520, height: 520)
+    }
+
+    private func addFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK else { return }
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        for url in panel.urls {
+            let path = url.path.hasPrefix(home) ? "~" + url.path.dropFirst(home.count) : url.path
+            if !model.config.projectRoots.contains(path) { model.config.projectRoots.append(path) }
+        }
+    }
+}

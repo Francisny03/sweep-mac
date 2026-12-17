@@ -1,0 +1,51 @@
+# Sweep
+
+A native macOS cleaner for the junk that piles up on a developer's Mac. Written in Swift and SwiftUI, no dependencies, about 3 MB.
+
+## What it cleans
+
+- **Smart Care**: scans system, developer and project junk in one go.
+- **System Junk**: app caches, logs, installers in Downloads, Trash.
+- **Developer Junk**: Xcode DerivedData, archives and device support, simulator caches, npm / Yarn / pnpm, Gradle, CocoaPods, Homebrew, pip, Dart pub cache, FVM Flutter SDKs.
+- **Project Cleanup**: `node_modules`, Flutter `build` and `.dart_tool`, `Pods`, Android `build` / `.gradle`, Rust `target`, `.next`, `.nuxt`, `.turbo`. Projects you haven't touched for 30+ days are preselected.
+- **Large Files**: files over 500 MB in your home folder. These always go to the Trash.
+- **Automation**: clean on a schedule (daily, weekly or monthly) and/or when free space drops below a limit.
+
+## Careful by design
+
+- Every scan ends on a review screen. Open any row to see its full path and what's inside, and pick individual files.
+- **Usage check**: Sweep reads each project's `gradle-wrapper.properties` and `.fvmrc`, and marks every Gradle version and Flutter SDK as *Used by …* or *Not used by any project*. Only unused ones are preselected, Sweep warns you before deleting a used one, and automatic cleaning never removes them.
+- Xcode archives show the app ID, version and whether the build was uploaded.
+- Photos, Music, TV, iMovie and Final Cut libraries are never offered.
+
+## Install
+
+Download `Sweep.dmg` from [Releases](../../releases), open it and drag Sweep to Applications. Requires macOS 15 or later (Intel or Apple Silicon).
+
+Sweep isn't notarized by Apple yet, so the first launch is blocked. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Sweep. Or run:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Sweep.app
+```
+
+To let Sweep measure and empty the Trash, give it Full Disk Access in the same settings pane.
+
+## Build from source
+
+Needs the Xcode command line tools.
+
+```bash
+./scripts/build-app.sh            # builds dist/Sweep.app (Intel + Apple Silicon)
+./scripts/build-app.sh --install  # also copies it to /Applications
+./scripts/build-app.sh --dmg      # also makes dist/Sweep.dmg
+```
+
+## How automation works
+
+Turning automation on installs a LaunchAgent (`~/Library/LaunchAgents/com.sweep.app.agent.plist`) that runs `Sweep --auto` every 15 minutes. Each run checks whether a scheduled clean is due or free space is below the limit (at most one low-space clean every 6 hours), cleans what you ticked in Automation, and sends a notification. Turning both switches off removes the agent. Install Sweep in /Applications before turning automation on.
+
+Settings and history live in `~/Library/Application Support/Sweep/`, with the agent log in `agent.log`.
+
+## License
+
+MIT

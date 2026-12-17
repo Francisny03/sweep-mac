@@ -1,0 +1,169 @@
+import SwiftUI
+
+struct OverviewView: View {
+    @Environment(AppModel.self) private var model
+    private let palette = Palette.of(.overview)
+    @State private var warnUsed = false
+
+    var body: some View {
+        Group {
+            switch model.smartPhase {
+            case .idle: idle
+            case .scanning:
+                if let step = model.smartScanStep {
+                    ScanningView(progress: model.state(step).progress, palette: palette,
+                                 title: "Scanning \(step.title.lowercased())") { model.cancelSmartScan() }
+                }
+            case .results: results
+            case .cleaning: WorkingView(title: "Cleaning \(model.smartScanStep?.title.lowercased() ?? "")…", palette: palette)
+            case .done:
+                DoneView(freed: model.smartFreed, failures: 0, available: model.disk.free, palette: palette) {
+                    model.smartPhase = .idle
+                }
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: model.smartPhase)
+        .usedItemsWarning(items: model.smartUsedSelected, isPresented: $warnUsed) {
+            model.deselectUsed(in: AppModel.smartModules)
+            Task { await model.smartClean() }
+        } deleteAnyway: {
+            Task { await model.smartClean() }
+        }
+    }
+
+    private var idle: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            HStack(spacing: 56) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(greeting).font(.rounded(40, .bold))
+                    Text(diskMessage)
+                        .font(.title3).foregroundStyle(.white.opacity(0.78))
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 24) {
+                        stat("Used", model.disk.used.formattedBytes)
+                        stat("Total", model.disk.total.formattedBytes)
+                        if let last = model.history.first {
+                            stat("Last clean", last.freed.formattedBytes, last.date.formatted(.relative(presentation: .named)))
+                        }
+                    }
+                    .padding(.top, 8)
+                    automationLine.padding(.top, 6)
+                }
+                .frame(maxWidth: 420, alignment: .leading)
+                DiskRing(usage: model.disk, palette: palette, size: 210)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 40)
+            Spacer()
+            BigRoundButton(title: "Scan", caption: "System, developer and project junk", palette: palette) {
+                Task { await model.smartScan() }
+            }
+            .padding(.bottom, 32)
+        }
+    }
+
+    private var greeting: String {
+        let freeGB = Double(model.disk.free) / 1e9
+        if freeGB < 10 { return "Running out of room" }
+        if freeGB < 40 { return "Time for a tidy-up" }
+        return "Looking good"
+    }
+
+    private var diskMessage: String {
+        let pct = Int((model.disk.usedFraction * 100).rounded())
+        return "Your disk is \(pct)% full. A scan checks caches, build folders and old dependencies that are safe to remove."
+    }
+
+    private func stat(_ label: String, _ value: String, _ note: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label.uppercased()).font(.caption2.weight(.semibold)).kerning(0.6).foregroundStyle(.white.opacity(0.5))
+            Text(value).font(.rounded(18, .semibold)).monospacedDigit()
+            if let note { Text(note).font(.caption).foregroundStyle(.white.opacity(0.5)) }
+        }
+    }
+
+    private var automationLine: some View {
+        let c = model.config
+        let text: String
+        if c.scheduleEnabled, let next = c.nextRun(after: c.lastScheduledRun ?? .now) {
+            text = "Next automatic clean " + next.formatted(.relative(presentation: .named))
+        } else if c.lowSpaceEnabled {
+            text = "Cleans automatically below \(c.lowSpaceThresholdGB) GB free"
+        } else {
+            text = "Automatic cleaning is off"
+        }
+        return Button { model.module = .automation } label: {
+            HStack(spacing: 6) {
+                Circle().fill(c.automationEnabled ? palette.accent : .white.opacity(0.35)).frame(width: 7, height: 7)
+                Text(text).foregroundStyle(.white.opacity(0.8))
+                Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.white.opacity(0.5))
+            }
+            .font(.callout)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var results: some View {
+        VStack(spacing: 26) {
+            Spacer()
+            VStack(spacing: 6) {
+                Text(model.smartFound.formattedBytes).font(.rounded(56, .bold)).monospacedDigit()
+                Text("of junk found").font(.title3).foregroundStyle(.white.opacity(0.75))
+            }
+            HStack(spacing: 14) {
+                ForEach(AppModel.smartModules) { m in
+                    card(m)
+                }
+            }
+            .padding(.horizontal, 32)
+            Spacer()
+            HStack(spacing: 18) {
+                Spacer()
+                BigRoundButton(title: "Clean", caption: "\(model.smartSelected.formattedBytes) selected", symbol: "trash", palette: palette,
+                               enabled: model.smartSelected > 0) {
+                    if model.smartUsedSelected.isEmpty { Task { await model.smartClean() } } else { warnUsed = true }
+                }
+                Spacer()
+            }
+            .overlay(alignment: .bottomLeading) {
+                SecondaryButton(title: "Start over", symbol: "arrow.uturn.left") { model.smartPhase = .idle }
+                    .padding(.leading, 32).padding(.bottom, 32)
+            }
+            .padding(.bottom, 32)
+        }
+        .foregroundStyle(.white)
+    }
+
+    private func card(_ m: Module) -> some View {
+        let state = model.state(m)
+        let p = Palette.of(m)
+        return Button { model.module = m } label: {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    ZStack {
+                        Circle().fill(LinearGradient(colors: [p.accent, p.bright], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        Image(systemName: m.symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(p.deep)
+                    }
+                    .frame(width: 40, height: 40)
+                    Spacer()
+                    Text("Review").font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
+                    Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.white.opacity(0.5))
+                }
+                Text(m.title).font(.headline)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(state.selectedSize.formattedBytes).font(.rounded(26, .semibold)).monospacedDigit()
+                    Text("selected of \(state.foundSize.formattedBytes)").font(.caption).foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                LinearGradient(colors: [p.mid.opacity(0.85), p.deep.opacity(0.85)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+            )
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.1)))
+        }
+        .buttonStyle(.plain)
+    }
+}

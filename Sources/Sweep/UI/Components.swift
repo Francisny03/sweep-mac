@@ -1,0 +1,255 @@
+import SwiftUI
+
+/// The big round action button at the bottom of each module.
+struct BigRoundButton: View {
+    let title: String
+    var caption: String? = nil
+    /// Optional icon above the title, so Clean never looks like Scan.
+    var symbol: String? = nil
+    let palette: Palette
+    var enabled = true
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Button(action: action) {
+                ZStack {
+                    Circle().strokeBorder(.white.opacity(0.22), lineWidth: 1)
+                        .frame(width: 118, height: 118)
+                    Circle()
+                        .fill(.white)
+                        .frame(width: 96, height: 96)
+                        .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
+                    VStack(spacing: 3) {
+                        if let symbol {
+                            Image(systemName: symbol).font(.system(size: 19, weight: .semibold))
+                        }
+                        Text(title).font(.rounded(17, .semibold))
+                    }
+                    .foregroundStyle(palette.deep)
+                }
+                .scaleEffect(hovering && enabled ? 1.04 : 1)
+                .opacity(enabled ? 1 : 0.45)
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!enabled)
+            .onHover { hovering = $0 }
+            .animation(.spring(duration: 0.25), value: hovering)
+            .keyboardShortcut(.defaultAction)
+
+            if let caption {
+                Text(caption).font(.callout).foregroundStyle(.white.opacity(0.7))
+            }
+        }
+    }
+}
+
+/// Round checkbox: filled accent when on, dash when partly on.
+struct CheckCircle: View {
+    let state: Bool?
+    let palette: Palette
+
+    var body: some View {
+        ZStack {
+            if state == false {
+                Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1.5)
+            } else {
+                Circle().fill(palette.accent)
+                Image(systemName: state == true ? "checkmark" : "minus")
+                    .font(.system(size: 9, weight: .heavy))
+                    .foregroundStyle(palette.onAccent)
+            }
+        }
+        .frame(width: 18, height: 18)
+        .contentShape(Circle())
+    }
+}
+
+/// Solid neutral capsule with light text, used for small counts.
+struct CountTag: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.medium).monospacedDigit())
+            .foregroundStyle(.white.opacity(0.9))
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(.black.opacity(0.3), in: Capsule())
+    }
+}
+
+struct SecondaryButton: View {
+    let title: String
+    var symbol: String? = nil
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let symbol { Image(systemName: symbol) }
+                Text(title)
+            }
+            .font(.callout.weight(.medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .background(.white.opacity(0.14), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Large circular emblem used on idle screens.
+struct Emblem: View {
+    let symbol: String
+    let palette: Palette
+    var size: CGFloat = 170
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(LinearGradient(colors: [palette.accent, palette.accent.mix(with: palette.bright, by: 0.6)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Circle()
+                .fill(LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .top, endPoint: .center))
+                .padding(4)
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.36, weight: .medium))
+                .foregroundStyle(palette.deep.opacity(0.85))
+        }
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(0.35), radius: 24, y: 14)
+    }
+}
+
+/// Ring showing disk usage, with free space in the middle.
+struct DiskRing: View {
+    let usage: Disk.Usage
+    let palette: Palette
+    var size: CGFloat = 200
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.12), lineWidth: 14)
+            Circle()
+                .trim(from: 0, to: usage.usedFraction)
+                .stroke(AngularGradient(colors: [palette.accent, .white, palette.accent], center: .center),
+                        style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 2) {
+                Text(usage.free.formattedBytes)
+                    .font(.rounded(30, .semibold)).monospacedDigit()
+                Text("available").font(.callout).foregroundStyle(.white.opacity(0.65))
+            }
+        }
+        .frame(width: size, height: size)
+        .foregroundStyle(.white)
+    }
+}
+
+/// Live view of a running scan.
+struct ScanningView: View {
+    let progress: ScanProgress
+    let palette: Palette
+    var title = "Scanning"
+    let onStop: () -> Void
+
+    var body: some View {
+        VStack(spacing: 28) {
+            Spacer()
+            ZStack {
+                Circle().stroke(.white.opacity(0.1), lineWidth: 10)
+                Spinner(color: palette.accent, period: 1.1)
+                TimelineView(.periodic(from: .now, by: 0.15)) { _ in
+                    VStack(spacing: 4) {
+                        Text(progress.bytes.formattedBytes)
+                            .font(.rounded(34, .semibold)).monospacedDigit()
+                            .contentTransition(.numericText())
+                        Text("found so far").font(.callout).foregroundStyle(.white.opacity(0.6))
+                    }
+                }
+            }
+            .frame(width: 220, height: 220)
+
+            VStack(spacing: 6) {
+                Text(title).font(.title3.weight(.semibold))
+                TimelineView(.periodic(from: .now, by: 0.15)) { _ in
+                    Text(progress.current.isEmpty ? "Looking around…" : progress.current)
+                        .font(.callout.monospaced())
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1).truncationMode(.middle)
+                        .frame(maxWidth: 460)
+                }
+            }
+            Spacer()
+            SecondaryButton(title: "Stop", symbol: "stop.fill", action: onStop)
+                .padding(.bottom, 36)
+        }
+        .foregroundStyle(.white)
+    }
+}
+
+struct WorkingView: View {
+    let title: String
+    let palette: Palette
+
+    var body: some View {
+        VStack(spacing: 24) {
+            ZStack {
+                Circle().stroke(.white.opacity(0.1), lineWidth: 10)
+                Spinner(color: palette.accent, period: 0.9)
+                Image(systemName: "sparkles").font(.system(size: 44, weight: .medium))
+            }
+            .frame(width: 180, height: 180)
+            Text(title).font(.title3.weight(.semibold))
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct DoneView: View {
+    let freed: Int64
+    let failures: Int
+    let available: Int64
+    let palette: Palette
+    let onDone: () -> Void
+
+    var body: some View {
+        VStack(spacing: 22) {
+            Spacer()
+            ZStack {
+                Circle().fill(palette.accent).frame(width: 150, height: 150)
+                Image(systemName: "checkmark").font(.system(size: 58, weight: .semibold)).foregroundStyle(palette.deep)
+            }
+            .shadow(color: .black.opacity(0.3), radius: 20, y: 10)
+            VStack(spacing: 8) {
+                Text(freed > 0 ? "\(freed.formattedBytes) cleaned" : "Nothing to clean")
+                    .font(.rounded(36, .semibold))
+                Text("You now have \(available.formattedBytes) available.")
+                    .font(.title3).foregroundStyle(.white.opacity(0.75))
+                if failures > 0 {
+                    Text("\(failures) item\(failures == 1 ? " was" : "s were") in use or protected and skipped.")
+                        .font(.callout).foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            Spacer()
+            SecondaryButton(title: "Done", action: onDone).padding(.bottom, 36)
+        }
+        .foregroundStyle(.white)
+    }
+}
+
+/// Arc that rotates continuously, driven by the clock rather than an implicit animation.
+struct Spinner: View {
+    let color: Color
+    let period: Double
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            Circle().trim(from: 0, to: 0.28)
+                .stroke(color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                .rotationEffect(.degrees((t / period).truncatingRemainder(dividingBy: 1) * 360))
+        }
+    }
+}
