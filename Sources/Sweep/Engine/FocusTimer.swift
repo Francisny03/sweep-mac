@@ -104,6 +104,7 @@ final class FocusTimer {
     }
 
     private func finish() {
+        CrashContext.doing("Timer", "ringing at the end of the timer")
         endDate = nil
         pausedRemaining = nil
         total = 0
@@ -144,6 +145,7 @@ final class FocusTimer {
 
     /// Stops the end-of-timer beeps early.
     func silence() {
+        CrashContext.done()
         Chime.stop()
         beepTask?.cancel()
         beepTask = nil

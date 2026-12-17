@@ -34,10 +34,16 @@ struct MenuBarPanel: View {
         .animation(.easeInOut(duration: 0.8), value: warmth)
         .environment(\.colorScheme, .dark)
         .onAppear {
+            CrashContext.screen("Menu bar panel")
+            CrashContext.doing("Menu bar panel", "showing the menu bar panel")
             stats.start()
             model.refreshDisk()
         }
-        .onDisappear { stats.stop() }
+        .onDisappear {
+            stats.stop()
+            CrashContext.screen(model.module.title)
+            CrashContext.done()
+        }
     }
 
     // MARK: Header

@@ -19,6 +19,10 @@ struct RootView: View {
         }
         .preferredColorScheme(.dark)
         .frame(minWidth: 980, minHeight: 660)
+        .onChange(of: model.module, initial: true) { _, module in
+            CrashContext.screen(module.title)
+            CrashContext.done()
+        }
         .sheet(isPresented: $updates.showWhatsNew) {
             if let release = updates.available ?? updates.newer { WhatsNewSheet(release: release) }
         }

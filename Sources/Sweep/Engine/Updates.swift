@@ -44,6 +44,8 @@ final class Updates {
     }
 
     func check() async {
+        CrashContext.doing("Updates", "checking for a new version")
+        defer { CrashContext.done() }
         var request = URLRequest(url: Self.endpoint)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("Sweep", forHTTPHeaderField: "User-Agent")

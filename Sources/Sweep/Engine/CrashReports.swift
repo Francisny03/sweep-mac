@@ -45,13 +45,117 @@ enum CrashReports {
                     frame.package = frame.package.map(scrub)
                     frame.fileName = frame.fileName.map(scrub)
                 }
+                CrashSummary.label(event)
                 return event
             }
         }
+        CrashContext.mode(CommandLine.arguments.contains("--auto") ? "Automatic clean (no window)" : "App")
+        CrashContext.screen("Launch")
+        CrashContext.doing("Launch", "starting Sweep")
     }
 
     private static func scrub(_ text: String) -> String {
         text.replacingOccurrences(of: NSHomeDirectory(), with: "~")
             .replacingOccurrences(of: NSUserName(), with: "user")
+    }
+}
+
+/// Plain-words labels on every report, so anyone can tell what broke, where, and what the user saw.
+/// While Sweep runs it keeps four tags current: `area`, `screen`, `action` and `app_mode`.
+/// When a report is sent, `CrashSummary` turns them into a "What happened" section.
+enum CrashContext {
+    /// The screen in front of the user, e.g. "Developer Junk" or "Menu bar panel".
+    static func screen(_ name: String) {
+        SentrySDK.configureScope { $0.setTag(value: name, key: "screen") }
+    }
+
+    /// A longer job has started, e.g. area "Developer Junk", action "scanning developer junk".
+    static func doing(_ area: String, _ action: String) {
+        SentrySDK.configureScope { scope in
+            scope.setTag(value: area, key: "area")
+            scope.setTag(value: action, key: "action")
+        }
+    }
+
+    /// The job is over: the user is just looking around.
+    static func done() {
+        SentrySDK.configureScope { $0.setTag(value: CrashSummary.idle, key: "action") }
+    }
+
+    /// The main app, or the automatic clean that runs in the background with no window.
+    static func mode(_ name: String) {
+        SentrySDK.configureScope { $0.setTag(value: name, key: "app_mode") }
+    }
+}
+
+/// Builds the plain-words part of a report from its tags and the kind of failure.
+enum CrashSummary {
+    static let idle = "looking around (no task running)"
+
+    enum Kind: String {
+        case crash = "Crash", freeze = "Freeze", error = "Error"
+    }
+
+    static func kind(of event: Event) -> Kind {
+        let mechanism = event.exceptions?.first?.mechanism?.type.lowercased() ?? ""
+        if mechanism.contains("hang") { return .freeze }
+        if event.level == .fatal || ["mach", "signal", "nsexception", "cpp_exception"].contains(mechanism) { return .crash }
+        return .error
+    }
+
+    /// What the user lost, by area and by what was going on.
+    static func impact(area: String, action: String, kind: Kind) -> String {
+        let closed = kind == .crash ? "Sweep closed and had to be reopened. " : kind == .freeze ? "Sweep froze for a few seconds. " : ""
+        let rest: String
+        switch area {
+        case "Automation":
+            rest = "The automatic clean did not finish; it runs again next time."
+        case "Menu bar panel":
+            rest = "The menu bar panel closed or showed out-of-date values."
+        case "Timer":
+            rest = "The timer may have stopped or not rung."
+        case "Updates":
+            rest = "The new-version notice may not show."
+        case "Settings":
+            rest = "A setting may not have been saved."
+        default:
+            if action.hasPrefix("cleaning") {
+                rest = "Some selected files may not have been removed. Nothing outside the selection was touched."
+            } else if action.hasPrefix("scanning") {
+                rest = "The scan stopped before the end. Nothing was deleted."
+            } else {
+                rest = kind == .error ? "The app kept running; something on this screen may not work." : ""
+            }
+        }
+        return (closed + rest).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Adds the readable fields to the event: tags `kind` and `issue`, and a "What happened" section.
+    static func label(_ event: Event) {
+        let tags = event.tags ?? [:]
+        let kind = kind(of: event)
+        let area = tags["area"] ?? tags["screen"] ?? "Unknown"
+        let screen = tags["screen"] ?? "Unknown screen"
+        let action = tags["action"] ?? idle
+        let issue = action == idle ? "\(kind.rawValue) on \(screen)" : "\(kind.rawValue) while \(action)"
+        let description: String
+        switch kind {
+        case .crash: description = "Sweep closed suddenly while \(action), on the \(screen) screen."
+        case .freeze: description = "Sweep stopped responding for a few seconds while \(action), on the \(screen) screen."
+        case .error: description = "Something failed while \(action), on the \(screen) screen."
+        }
+        var newTags = tags
+        newTags["kind"] = kind.rawValue
+        newTags["issue"] = String(issue.prefix(200))
+        event.tags = newTags
+        var context = event.context ?? [:]
+        context["What happened"] = [
+            "Issue": issue,
+            "Description": description,
+            "Impact for the user": impact(area: area, action: action, kind: kind),
+            "Area": area,
+            "Screen": screen,
+        ]
+        event.context = context
     }
 }

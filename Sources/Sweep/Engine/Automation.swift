@@ -89,6 +89,7 @@ enum Automation {
             Store.save(config)
         }
         guard let trigger = dueTrigger(config: config) else { return }
+        CrashContext.doing("Automation", "running the automatic clean (\(trigger.rawValue))")
         log("Running \(trigger.rawValue) clean")
         let entry = await performClean(config: config, trigger: trigger)
         // Re-read so we don't overwrite changes made in the app meanwhile.

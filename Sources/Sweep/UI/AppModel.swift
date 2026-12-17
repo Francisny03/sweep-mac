@@ -152,6 +152,8 @@ final class AppModel {
     // MARK: Scanning
 
     func scan(_ module: Module) async {
+        CrashContext.doing(module.title, "scanning \(module.title.lowercased())")
+        defer { CrashContext.done() }
         let state = state(module)
         let progress = ScanProgress()
         state.progress = progress
@@ -211,6 +213,8 @@ final class AppModel {
 
     @discardableResult
     func clean(_ module: Module, record: Bool = true) async -> Cleaner.Result {
+        CrashContext.doing(module.title, "cleaning \(module.title.lowercased())")
+        defer { CrashContext.done() }
         let state = state(module)
         let items = state.selectedItems
         let permanentRows = state.groups.filter(\.alwaysPermanent).flatMap(\.items).map(\.url)
