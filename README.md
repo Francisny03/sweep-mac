@@ -29,7 +29,7 @@ Sweep isn't notarized by Apple yet, so the first launch is blocked. Open **Syste
 xattr -dr com.apple.quarantine /Applications/Sweep.app
 ```
 
-To let Sweep measure and empty the Trash, give it Full Disk Access in the same settings pane. The first time you open the menu bar panel, macOS asks whether Sweep may use Bluetooth: allow it to see your devices' battery levels.
+To let Sweep measure and empty the Trash, give it Full Disk Access in the same settings pane. The first time you open the menu bar panel, macOS asks whether Sweep may use Bluetooth: allow it to see your devices' battery levels. It also asks once for Location: macOS shares the Wi‑Fi network's name only with apps allowed to use Location, and Sweep never reads where you are.
 
 ## Build from source
 
