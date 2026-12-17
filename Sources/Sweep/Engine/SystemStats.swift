@@ -2,6 +2,8 @@ import Foundation
 import Darwin
 import IOKit.ps
 import CoreWLAN
+import IOBluetooth
+import CoreLocation
 
 /// Live readings for the menu bar panel. Sampled only while the panel is open.
 @MainActor @Observable
@@ -49,6 +51,9 @@ final class SystemStats {
     private var profilerDevices: [BluetoothDevice] = []
 
     func start() {
+        // macOS only gives the Wi-Fi name to apps allowed to use Location. Asked once.
+        LocationAccess.shared.onChange = { [weak self] in Task { @MainActor in self?.sample() } }
+        LocationAccess.shared.requestIfNeeded()
         sample()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -89,16 +94,37 @@ final class SystemStats {
 
     // MARK: Bluetooth
 
-    /// macOS's own list, with battery levels read over Bluetooth LE filled in where macOS has none.
+    /// macOS's own list, with battery levels filled in from the Bluetooth stack, then from Bluetooth LE.
     private func mergeDevices() {
+        let classic = Self.classicLevels()
         var merged = profilerDevices.map { device -> BluetoothDevice in
-            guard device.battery == nil, let level = Self.match(device.name, in: bleLevels) else { return device }
+            guard device.battery == nil,
+                  let level = classic[device.name] ?? Self.match(device.name, in: bleLevels) else { return device }
             return BluetoothDevice(name: device.name, kind: device.kind, battery: level)
         }
         for (name, level) in bleLevels where !merged.contains(where: { Self.sameDevice($0.name, name) }) {
             merged.append(BluetoothDevice(name: name, kind: "Device", battery: level))
         }
         devices = merged.sorted { $0.name < $1.name }
+    }
+
+    /// Battery levels macOS keeps for connected classic Bluetooth devices (headphones and earbuds that
+    /// report it over the hands-free profile). Earbuds report left and right: the lower one is shown.
+    private static func classicLevels() -> [String: Int] {
+        var levels: [String: Int] = [:]
+        for device in (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? [] where device.isConnected() {
+            guard let name = device.name else { continue }
+            func read(_ key: String) -> Int? {
+                guard device.responds(to: NSSelectorFromString(key)),
+                      let value = (device.value(forKey: key) as? NSNumber)?.intValue, (1...100).contains(value) else { return nil }
+                return value
+            }
+            let buds = [read("batteryPercentLeft"), read("batteryPercentRight")].compactMap { $0 }
+            if let level = read("batteryPercentSingle") ?? buds.min() ?? read("batteryPercentCombined") {
+                levels[name] = level
+            }
+        }
+        return levels
     }
 
     /// LE names are often shorter ("iPhone" vs "Sam's iPhone").
@@ -322,5 +348,31 @@ enum Thermal {
             return value > 5 && value < 130 ? value : nil
         }
         return values.max()
+    }
+}
+
+/// Asks for Location once. Sweep never reads a position: macOS requires this permission to reveal
+/// the name of the Wi-Fi network.
+final class LocationAccess: NSObject, CLLocationManagerDelegate {
+    /// One for the whole app: a manager that goes away while macOS is asking loses the answer.
+    static let shared = LocationAccess()
+    private let manager = CLLocationManager()
+    private var asked = false
+    var onChange: (() -> Void)?
+
+    override init() {
+        super.init()
+        manager.delegate = self
+    }
+
+    func requestIfNeeded() {
+        if manager.authorizationStatus == .notDetermined && !asked {
+            asked = true
+            manager.requestWhenInUseAuthorization()
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        onChange?()
     }
 }

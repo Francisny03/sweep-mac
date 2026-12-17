@@ -131,13 +131,12 @@ struct MenuBarPanel: View {
     private var wifiCard: some View {
         let accent = Palette.of(.projects).accent
         return StatCard(symbol: "wifi", color: accent, title: stats.networkName) {
-            HStack(spacing: 8) {
-                Label(stats.upBytesPerSec.rateText, systemImage: "arrow.up")
-                Label(stats.downBytesPerSec.rateText, systemImage: "arrow.down")
-            }
-            .labelStyle(TightLabel())
-            .minimumScaleFactor(0.75)
-            .foregroundStyle(.white.opacity(0.65))
+            Label(stats.upBytesPerSec.rateText, systemImage: "arrow.up")
+                .labelStyle(TightLabel())
+                .foregroundStyle(.white.opacity(0.65))
+            Label(stats.downBytesPerSec.rateText, systemImage: "arrow.down")
+                .labelStyle(TightLabel())
+                .foregroundStyle(.white.opacity(0.65))
         } action: {
             switch stats.speedTest {
             case .idle, .failed:

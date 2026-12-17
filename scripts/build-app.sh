@@ -31,6 +31,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>Sweep</string>
   <key>CFBundleDisplayName</key><string>Sweep</string>
   <key>CFBundleIdentifier</key><string>com.sweep.app</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>macOS shares the name of your Wi-Fi network only with apps allowed to use Location. Sweep never reads where you are.</string>
+  <key>NSLocationUsageDescription</key><string>macOS shares the name of your Wi-Fi network only with apps allowed to use Location. Sweep never reads where you are.</string>
   <key>NSBluetoothAlwaysUsageDescription</key><string>Sweep reads the battery level of your connected Bluetooth devices to show it in the menu bar panel.</string>
   <key>CFBundleExecutable</key><string>Sweep</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
