@@ -9,10 +9,15 @@ struct JunkTarget: Identifiable {
         case whole
         /// Files directly inside the folder whose extension matches.
         case files(extensions: Set<String>)
+        /// Asked from a tool instead of read from a folder.
+        case tool(Source)
     }
+
+    enum Source { case simulators, emulators, systemImages, docker }
 
     let id: String
     let module: Module
+    /// In English: also the name kept in the history. Show `name` and `summary` to people.
     let title: String
     let subtitle: String
     let symbol: String
@@ -21,6 +26,11 @@ struct JunkTarget: Identifiable {
     var exclude: Set<String> = []
     var defaultOn: Bool = true
     var alwaysPermanent: Bool = false
+    /// Things only a person should decide to remove: never offered in Automation.
+    var manualOnly: Bool = false
+
+    var name: String { tr(title) }
+    var summary: String { tr(subtitle) }
 
     var urls: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -31,7 +41,7 @@ struct JunkTarget: Identifiable {
 enum Targets {
     /// Cache folders that have their own dedicated target, so they are not counted twice.
     private static let separatelyHandledCaches: Set<String> = [
-        "Homebrew", "CocoaPods", "pip", "Yarn", "ms-playwright", "com.sweep.app",
+        "Homebrew", "CocoaPods", "pip", "Yarn", "ms-playwright", "go-build", "com.sweep.app",
         // Removing these can trigger iCloud re-syncs or sign-in prompts.
         "com.apple.bird", "CloudKit", "com.apple.akd", "com.apple.nsurlsessiond",
         "com.apple.containermanagerd", "FamilyCircle",
@@ -49,7 +59,7 @@ enum Targets {
         JunkTarget(id: "installers", module: .system, title: "Installers in Downloads",
                    subtitle: ".dmg, .pkg and .xip files you have probably already installed",
                    symbol: "arrow.down.app", paths: ["Downloads"],
-                   mode: .files(extensions: ["dmg", "pkg", "xip", "mpkg"]), defaultOn: false),
+                   mode: .files(extensions: ["dmg", "pkg", "xip", "mpkg"]), defaultOn: false, manualOnly: true),
         JunkTarget(id: "trash", module: .system, title: "Trash",
                    subtitle: "Files you already threw away",
                    symbol: "trash", paths: [".Trash"], alwaysPermanent: true),
@@ -106,7 +116,36 @@ enum Targets {
         JunkTarget(id: "playwright", module: .developer, title: "Playwright browsers",
                    subtitle: "Browser builds used for testing", symbol: "globe",
                    paths: ["Library/Caches/ms-playwright"], defaultOn: false),
+        JunkTarget(id: "cargo", module: .developer, title: "Cargo cache",
+                   subtitle: "Downloaded Rust crates", symbol: "gearshape.2",
+                   paths: [".cargo/registry/cache", ".cargo/registry/src", ".cargo/git/checkouts"]),
+        JunkTarget(id: "go-build", module: .developer, title: "Go build cache",
+                   subtitle: "Compiled packages, rebuilt on the next build", symbol: "hare",
+                   paths: ["Library/Caches/go-build"], mode: .whole),
+        JunkTarget(id: "go-mod", module: .developer, title: "Go modules",
+                   subtitle: "Downloaded modules, fetched again on the next build", symbol: "hare",
+                   paths: ["go/pkg/mod"], defaultOn: false),
+        JunkTarget(id: "bun", module: .developer, title: "Bun cache",
+                   subtitle: "Downloaded package tarballs", symbol: "shippingbox",
+                   paths: [".bun/install/cache"], mode: .whole),
+        JunkTarget(id: "uv", module: .developer, title: "uv cache",
+                   subtitle: "Downloaded Python packages", symbol: "chevron.left.forwardslash.chevron.right",
+                   paths: [".cache/uv"], mode: .whole),
+        JunkTarget(id: "simulators", module: .developer, title: "Old simulators",
+                   subtitle: "Their iOS version is gone, so they can't start", symbol: "iphone.slash",
+                   paths: [], mode: .tool(.simulators), defaultOn: false, alwaysPermanent: true, manualOnly: true),
+        JunkTarget(id: "android-avd", module: .developer, title: "Android emulators",
+                   subtitle: "Virtual devices made in Android Studio", symbol: "candybarphone",
+                   paths: [], mode: .tool(.emulators), defaultOn: false, manualOnly: true),
+        JunkTarget(id: "android-images", module: .developer, title: "Android system images",
+                   subtitle: "Android versions downloaded for emulators", symbol: "square.stack.3d.up",
+                   paths: [], mode: .tool(.systemImages), defaultOn: false, manualOnly: true),
+        JunkTarget(id: "docker", module: .developer, title: "Docker",
+                   subtitle: "Build cache and unused images, never your volumes", symbol: "shippingbox.and.arrow.backward",
+                   paths: [], mode: .tool(.docker), defaultOn: false, alwaysPermanent: true, manualOnly: true),
     ]
+
+    static var automatic: [JunkTarget] { all.filter { !$0.manualOnly } }
 
     static func targets(for module: Module) -> [JunkTarget] {
         all.filter { $0.module == module }
@@ -126,15 +165,15 @@ enum ArtifactKind: String, CaseIterable, Codable, Identifiable {
     var label: String {
         switch self {
         case .nodeModules: "node_modules"
-        case .flutterBuild: "Flutter build"
+        case .flutterBuild: L("Flutter build")
         case .dartTool: ".dart_tool"
         case .pods: "CocoaPods"
-        case .gradle: "Gradle project cache"
-        case .androidBuild: "Android build"
+        case .gradle: L("Gradle project cache")
+        case .androidBuild: L("Android build")
         case .rustTarget: "Rust target"
-        case .nextCache: "Next.js cache"
-        case .nuxtCache: "Nuxt cache"
-        case .turboCache: "Turborepo cache"
+        case .nextCache: L("Next.js cache")
+        case .nuxtCache: L("Nuxt cache")
+        case .turboCache: L("Turborepo cache")
         }
     }
 

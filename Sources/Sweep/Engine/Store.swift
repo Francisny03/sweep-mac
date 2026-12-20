@@ -3,12 +3,22 @@ import Foundation
 enum Frequency: String, Codable, CaseIterable, Identifiable {
     case daily, weekly, monthly
     var id: String { rawValue }
-    var label: String { rawValue.capitalized }
+    var label: String {
+        switch self {
+        case .daily: L("Daily")
+        case .weekly: L("Weekly")
+        case .monthly: L("Monthly")
+        }
+    }
 }
 
 /// Everything the user configures. Shared by the app and the background agent.
 struct Config: Codable, Equatable {
-    var deletionMode: DeletionMode = .permanent
+    var deletionMode: DeletionMode = .trash
+    /// The Trash became the default after 1.2: older settings move to it once.
+    var trashDefaultApplied = true
+    /// Files and folders Sweep never touches, "~/…" or absolute.
+    var excluded: [String] = []
     var projectRoots: [String] = Config.defaultRoots
     var artifactKinds: Set<ArtifactKind> = Set(ArtifactKind.allCases)
     var inactiveDays: Int = 30
@@ -23,7 +33,7 @@ struct Config: Codable, Equatable {
     var minute = 0
     var lowSpaceEnabled = false
     var lowSpaceThresholdGB = 10
-    var autoTargets: Set<String> = Set(Targets.all.filter(\.defaultOn).map(\.id))
+    var autoTargets: Set<String> = Set(Targets.all.filter { $0.defaultOn && !$0.manualOnly }.map(\.id))
     var autoProjects = true
     var notify = true
 
@@ -38,6 +48,8 @@ struct Config: Codable, Equatable {
         let existing = candidates.filter { FileManager.default.fileExists(atPath: home.appendingPathComponent($0).path) }
         return existing.map { "~/" + $0 }
     }
+
+    var exclusions: Exclusions { Exclusions(excluded) }
 
     var rootURLs: [URL] {
         projectRoots.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
@@ -66,6 +78,13 @@ struct Config: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ key: CodingKeys, _ into: inout T) { if let v = try? c.decode(T.self, forKey: key) { into = v } }
         get(.deletionMode, &deletionMode); get(.projectRoots, &projectRoots); get(.artifactKinds, &artifactKinds)
+        get(.excluded, &excluded)
+        trashDefaultApplied = false
+        get(.trashDefaultApplied, &trashDefaultApplied)
+        if !trashDefaultApplied {
+            deletionMode = .trash
+            trashDefaultApplied = true
+        }
         get(.inactiveDays, &inactiveDays); get(.largeFileMinimumMB, &largeFileMinimumMB)
         get(.scheduleEnabled, &scheduleEnabled); get(.frequency, &frequency); get(.weekday, &weekday)
         get(.dayOfMonth, &dayOfMonth); get(.hour, &hour); get(.minute, &minute)
@@ -85,7 +104,10 @@ struct HistoryEntry: Codable, Identifiable {
     var freed: Int64
     var items: Int
     var failures: Int
+    /// English names, separated by commas.
     var summary: String
+
+    var localizedSummary: String { summary.components(separatedBy: ", ").map(tr).joined(separator: ", ") }
 }
 
 enum Store {
@@ -159,21 +181,48 @@ enum Disk {
 enum Cleaner {
     struct Result {
         var freed: Int64 = 0
+        /// The part of `freed` that only moved to the Trash: the space comes back once it is emptied.
+        var trashed: Int64 = 0
         var removed = 0
         var failed: [URL] = []
     }
 
-    /// Removes items. Items in `permanent` are always deleted for good.
-    static func clean(_ items: [CleanItem], mode: DeletionMode, permanent: Set<URL> = []) async -> Result {
+    /// Removes items. Items in `permanent` are always deleted for good, and excluded ones are never touched.
+    static func clean(_ items: [CleanItem], mode: DeletionMode, permanent: Set<URL> = [], exclusions: Exclusions) async -> Result {
         await Task.detached(priority: .userInitiated) {
             var result = Result()
             let fm = FileManager.default
             for item in items {
-                do {
-                    if mode == .trash, !permanent.contains(item.url) {
-                        try fm.trashItem(at: item.url, resultingItemURL: nil)
+                if exclusions.protects(item.url) {
+                    result.failed.append(item.url)
+                    continue
+                }
+                switch item.removal {
+                case .simulator, .docker:
+                    if DevTools.remove(item) {
+                        result.freed += item.size
+                        result.removed += 1
                     } else {
-                        try fm.removeItem(at: item.url)
+                        result.failed.append(item.url)
+                    }
+                    continue
+                case .emulator:
+                    // It may have been started since the scan.
+                    if DevTools.isRunning(item.url) { result.failed.append(item.url); continue }
+                case .file:
+                    break
+                }
+                let toTrash = mode == .trash && !permanent.contains(item.url)
+                do {
+                    if toTrash {
+                        try fm.trashItem(at: item.url, resultingItemURL: nil)
+                        result.trashed += item.size
+                    } else {
+                        try remove(item.url)
+                    }
+                    // Android Studio lists an emulator from its .ini file: it goes with the folder.
+                    if case .emulator(let ini?) = item.removal {
+                        if toTrash { try? fm.trashItem(at: ini, resultingItemURL: nil) } else { try? fm.removeItem(at: ini) }
                     }
                     result.freed += item.size
                     result.removed += 1
@@ -191,5 +240,23 @@ enum Cleaner {
             }
             return result
         }.value
+    }
+
+    /// Go marks its downloaded modules read-only, so they can't be deleted until that is undone.
+    private static func remove(_ url: URL) throws {
+        let fm = FileManager.default
+        do { try fm.removeItem(at: url) } catch {
+            guard url.path.contains("/go/pkg/mod/"), fm.fileExists(atPath: url.path) else { throw error }
+            var folders = [url]
+            while let folder = folders.popLast() {
+                try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+                let children = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])) ?? []
+                folders += children.filter {
+                    let v = try? $0.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                    return v?.isDirectory == true && v?.isSymbolicLink != true
+                }
+            }
+            try fm.removeItem(at: url)
+        }
     }
 }

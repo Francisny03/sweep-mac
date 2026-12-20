@@ -46,7 +46,7 @@ enum Peek {
         let version = app["CFBundleShortVersionString"] as? String ?? "?"
         let build = app["CFBundleVersion"] as? String ?? "?"
         var text = "\(id) \(version) (\(build))"
-        if isUploaded(plist) { text += " · uploaded" }
+        if isUploaded(plist) { text += " · " + L("uploaded") }
         return text
     }
 
@@ -67,7 +67,7 @@ enum Peek {
             let label = "\(app["CFBundleIdentifier"] as? String ?? "?") \(app["CFBundleShortVersionString"] as? String ?? "")"
             if !apps.contains(label) { apps.append(label) }
         }
-        let count = "\(archives.count) archive\(archives.count == 1 ? "" : "s")"
+        let count = archives.count == 1 ? L("1 archive") : L("\(archives.count) archives")
         return ([count] + apps.prefix(2)).joined(separator: " · ") + (apps.count > 2 ? " +\(apps.count - 2)" : "")
     }
 }

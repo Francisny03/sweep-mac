@@ -13,7 +13,15 @@ final class Updates {
         let notes: String
         let page: URL
         let download: URL?
+        /// SHA-256 of the download, as published by GitHub.
+        let digest: String?
     }
+
+    enum Step: Equatable { case idle, downloading(Double), installing, failed(String) }
+    private(set) var step: Step = .idle
+    var isInstalling: Bool { switch step { case .downloading, .installing: true; default: false } }
+    /// Set by the app: true while files are being removed, when Sweep must not restart.
+    var isBusy: () -> Bool = { false }
 
     /// The newest release, when it is newer than this copy of Sweep.
     private(set) var newer: Release?
@@ -58,16 +66,66 @@ final class Updates {
             newer = nil
             return
         }
-        let dmg = json.assets.first { $0.name.hasSuffix(".dmg") }.flatMap { URL(string: $0.browser_download_url) }
-        newer = Release(version: version, date: json.published_at, notes: json.body ?? "", page: page, download: dmg)
+        let asset = json.assets.first { $0.name.hasSuffix(".dmg") }
+        let dmg = asset.flatMap { URL(string: $0.browser_download_url) }
+        let digest = asset?.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
+        newer = Release(version: version, date: json.published_at, notes: json.body ?? "", page: page, download: dmg, digest: digest)
     }
 
     /// Hides the notice until the next version.
     func later() {
         guard let newer else { return }
         dismissed = newer.version
+        if !isInstalling { step = .idle }
         UserDefaults.standard.set(newer.version, forKey: Self.dismissedKey)
         showWhatsNew = false
+    }
+
+    /// Whether this copy can replace itself. Otherwise the button opens the download in the browser.
+    var canInstall: Bool {
+        guard let release = available ?? newer else { return false }
+        return release.download?.scheme == "https" && release.digest != nil && UpdateInstaller.canReplace(bundlePath: Bundle.main.bundlePath)
+    }
+
+    /// Downloads, checks and installs the new version, then reopens Sweep.
+    func install() {
+        guard canInstall, let release = available ?? newer, let url = release.download, let digest = release.digest else { return download() }
+        guard !isInstalling else { return }
+        guard !isBusy() else {
+            step = .failed(L("Sweep is cleaning. Update when it has finished."))
+            return
+        }
+        step = .downloading(0)
+        Task {
+            CrashContext.doing("Updates", "installing a new version")
+            defer { CrashContext.done() }
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try await UpdateInstaller.install(from: url, sha256: digest, version: release.version, over: Bundle.main.bundleURL,
+                                                      bundleID: Bundle.main.bundleIdentifier ?? "") { done in
+                        Task { @MainActor in
+                            let updates = Updates.shared
+                            guard updates.isInstalling else { return }
+                            updates.step = done < 1 ? .downloading(done) : .installing
+                        }
+                    }
+                }.value
+                // Cleaning may have started during the download: let it finish before restarting.
+                while isBusy() { try? await Task.sleep(for: .seconds(1)) }
+                Relaunch.now()
+            } catch {
+                step = .failed(Self.explain(error))
+            }
+        }
+    }
+
+    private static func explain(_ error: Error) -> String {
+        switch error as? UpdateInstaller.Problem {
+        case .download: L("The download failed. Check your connection and try again.")
+        case .damaged: L("The downloaded file is damaged, so it was not installed.")
+        case .notSweep: L("The download is not the expected version, so it was not installed.")
+        case .cannotReplace, nil: L("macOS did not let Sweep replace itself. Download the new version instead.")
+        }
     }
 
     func download() {
@@ -93,7 +151,7 @@ final class Updates {
     }
 
     private struct GitHubRelease: Decodable {
-        struct Asset: Decodable { let name: String; let browser_download_url: String }
+        struct Asset: Decodable { let name: String; let browser_download_url: String; let digest: String? }
         let tag_name: String
         let html_url: String
         let body: String?

@@ -20,7 +20,7 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .frame(minWidth: 980, minHeight: 660)
         .onChange(of: model.module, initial: true) { _, module in
-            CrashContext.screen(module.title)
+            CrashContext.screen(module.englishTitle)
             CrashContext.done()
         }
         .sheet(isPresented: $updates.showWhatsNew) {
@@ -36,6 +36,7 @@ struct RootView: View {
         switch model.module {
         case .overview: OverviewView()
         case .automation: AutomationView()
+        case .apps: UninstallerView()
         default: ModuleView(module: model.module)
         }
     }
@@ -49,12 +50,13 @@ struct Sidebar: View {
             Color.clear.frame(height: 40) // traffic lights
 
             row(.overview)
-            section("Cleanup")
+            section(L("Cleanup"))
             row(.system)
             row(.developer)
             row(.projects)
             row(.largeFiles)
-            section("Automatic")
+            row(.apps)
+            section(L("Automatic"))
             row(.automation)
 
             Spacer()
@@ -86,7 +88,14 @@ struct Sidebar: View {
                     Image(systemName: m.symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.deep)
                 }
                 .frame(width: 26, height: 26)
-                Text(m.title).font(.body.weight(selected ? .semibold : .regular)).lineLimit(1).layoutPriority(1)
+                // The size goes under the name, so neither is ever cut.
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(m.title).font(.body.weight(selected ? .semibold : .regular)).lineLimit(1)
+                    if Module.cleanable.contains(m), model.state(m).phase == .results, model.state(m).foundSize > 0 {
+                        Text(model.state(m).foundSize.formattedBytes)
+                            .font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    }
+                }
                 Spacer(minLength: 4)
                 badge(m)
             }
@@ -100,10 +109,7 @@ struct Sidebar: View {
 
     @ViewBuilder
     private func badge(_ m: Module) -> some View {
-        if Module.cleanable.contains(m), model.state(m).phase == .results, model.state(m).foundSize > 0 {
-            Text(model.state(m).foundSize.formattedBytes)
-                .font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.7)).lineLimit(1).fixedSize()
-        } else if Module.cleanable.contains(m), model.state(m).phase == .scanning {
+        if Module.cleanable.contains(m), model.state(m).phase == .scanning {
             ProgressView().controlSize(.mini).tint(.white)
         } else if m == .automation, model.config.automationEnabled {
             Circle().fill(Palette.of(.automation).accent).frame(width: 7, height: 7)
@@ -124,6 +130,7 @@ struct Sidebar: View {
                 .buttonStyle(.plain)
                 .pointerStyle(.link)
                 .help("Settings")
+                .accessibilityLabel("Settings")
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {

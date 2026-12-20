@@ -6,12 +6,30 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(FocusTimer.self) private var timer
     @State private var loginItem = LoginItem.shared
+    @State private var language = AppLanguage.current
+    /// The language Sweep started with: another choice needs a restart.
+    private static let startLanguage = AppLanguage.current
 
     var body: some View {
         @Bindable var model = model
         @Bindable var timer = timer
         TabView {
             Form {
+                Section("Language") {
+                    Picker("Sweep speaks", selection: $language) {
+                        ForEach(AppLanguage.allCases) { Text($0.label).tag($0) }
+                    }
+                    .onChange(of: language) { _, new in AppLanguage.current = new }
+                    if language != Self.startLanguage {
+                        HStack {
+                            Text("Sweep changes language when it reopens.")
+                                .font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Reopen now") { Relaunch.now() }
+                                .disabled(model.isCleaning)
+                        }
+                    }
+                }
                 Section("Startup") {
                     Toggle("Open Sweep at login", isOn: Binding(
                         get: { loginItem.isOn },
@@ -35,7 +53,7 @@ struct SettingsView: View {
                 Picker("When cleaning junk", selection: $model.config.deletionMode) {
                     ForEach(DeletionMode.allCases) { Text($0.label).tag($0) }
                 }
-                Text("Caches and build folders are rebuilt by your tools, so deleting them permanently is safe and frees space right away. Large files always go to the Trash.")
+                Text("The Trash lets you change your mind, but the space only comes back once you empty it. Large files always go to the Trash. Cleaning because space is low always deletes for good.")
                     .font(.caption).foregroundStyle(.secondary)
                 Stepper("Large files: bigger than \(model.config.largeFileMinimumMB) MB",
                         value: $model.config.largeFileMinimumMB, in: 100...10_000, step: 100)
@@ -95,12 +113,45 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
             .tabItem { Label("Projects", systemImage: "shippingbox") }
+
+            Form {
+                Section("Never touch") {
+                    if model.config.excluded.isEmpty {
+                        Text("Nothing here yet.").foregroundStyle(.secondary)
+                    }
+                    ForEach(model.config.excluded, id: \.self) { entry in
+                        HStack {
+                            Image(systemName: "hand.raised")
+                            Text(entry).lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                            Button { model.config.excluded.removeAll { $0 == entry } } label: { Image(systemName: "minus.circle") }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Remove from the list")
+                        }
+                    }
+                    Button("Add Files or Folders…") { addExclusions() }
+                }
+                Text("Sweep never scans, cleans or uninstalls what is in this list, even in automatic cleans. A folder protects everything inside it.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .formStyle(.grouped)
+            .tabItem { Label("Exclusions", systemImage: "hand.raised") }
         }
-        .frame(width: 520, height: 560)
+        .frame(width: 520, height: 640)
         .onAppear { loginItem.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginItem.refresh()
         }
+    }
+
+    private func addExclusions() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = true
+        panel.showsHiddenFiles = true
+        guard panel.runModal() == .OK else { return }
+        panel.urls.forEach(model.exclude)
     }
 
     private func addFolder() {

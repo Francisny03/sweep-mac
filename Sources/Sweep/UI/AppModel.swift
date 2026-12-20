@@ -130,11 +130,34 @@ final class AppModel {
     var smartScanStep: Module?
     var smartPhase: ModuleState.Phase = .idle
     var smartFreed: Int64 = 0
+    var smartTrashed: Int64 = 0
+    var smartFailures = 0
 
     init() {
         config = Store.loadConfig()
         for m in Module.cleanable { states[m] = ModuleState(module: m) }
+        // Saved once so a setting moved to its new default is kept.
+        Store.save(config)
         Automation.sync(with: config)
+        Updates.shared.isBusy = { [weak self] in self?.isCleaning ?? false }
+    }
+
+    var isCleaning: Bool { smartPhase == .cleaning || removingApp || states.values.contains { $0.phase == .cleaning } }
+    /// The uninstaller is moving an app to the Trash.
+    var removingApp = false
+
+    /// Adds a file or folder to the list Sweep never touches, and takes it out of the results on screen.
+    func exclude(_ url: URL) {
+        let entry = Exclusions.entry(for: url)
+        if !config.excluded.contains(entry) { config.excluded.append(entry) }
+        let exclusions = config.exclusions
+        for state in states.values {
+            for i in state.groups.indices { state.groups[i].items.removeAll { exclusions.protects($0.url) } }
+            state.groups.removeAll { $0.items.isEmpty }
+            state.selected = state.selected.filter { !exclusions.protects($0) }
+            state.childSelection = state.childSelection.filter { !exclusions.protects($0.key) }
+            if state.phase == .results, state.groups.isEmpty { state.reset() }
+        }
     }
 
     func state(_ module: Module) -> ModuleState { states[module]! }
@@ -152,7 +175,7 @@ final class AppModel {
     // MARK: Scanning
 
     func scan(_ module: Module) async {
-        CrashContext.doing(module.title, "scanning \(module.title.lowercased())")
+        CrashContext.doing(module.englishTitle, "scanning \(module.englishTitle.lowercased())")
         defer { CrashContext.done() }
         let state = state(module)
         let progress = ScanProgress()
@@ -163,18 +186,18 @@ final class AppModel {
         let groups: [CleanGroup] = await Task.detached(priority: .userInitiated) {
             switch module {
             case .system:
-                return await Scanner.scan(targets: Targets.targets(for: module), progress: progress)
+                return await Scanner.scan(targets: Targets.targets(for: module), exclusions: config.exclusions, progress: progress)
             case .developer:
-                var groups = await Scanner.scan(targets: Targets.targets(for: module), progress: progress)
+                var groups = await Scanner.scan(targets: Targets.targets(for: module), exclusions: config.exclusions, progress: progress)
                 // Usage check: which Gradle / Flutter versions do the projects still ask for?
-                progress.visit("Checking which versions your projects use…")
+                progress.visit(L("Checking which versions your projects use…"))
                 UsageIndex.annotate(&groups, roots: config.rootURLs)
                 return groups
             case .projects:
                 return await Scanner.scanProjects(roots: config.rootURLs, kinds: config.artifactKinds,
-                                                  inactiveDays: config.inactiveDays, progress: progress)
+                                                  inactiveDays: config.inactiveDays, exclusions: config.exclusions, progress: progress)
             case .largeFiles:
-                return Scanner.scanLargeFiles(minimumBytes: Int64(config.largeFileMinimumMB) * 1_000_000, progress: progress)
+                return Scanner.scanLargeFiles(minimumBytes: Int64(config.largeFileMinimumMB) * 1_000_000, exclusions: config.exclusions, progress: progress)
             default:
                 return []
             }
@@ -213,7 +236,7 @@ final class AppModel {
 
     @discardableResult
     func clean(_ module: Module, record: Bool = true) async -> Cleaner.Result {
-        CrashContext.doing(module.title, "cleaning \(module.title.lowercased())")
+        CrashContext.doing(module.englishTitle, "cleaning \(module.englishTitle.lowercased())")
         defer { CrashContext.done() }
         let state = state(module)
         let items = state.selectedItems
@@ -222,7 +245,7 @@ final class AppModel {
         // Large files are personal files: always recoverable from the Trash.
         let mode: DeletionMode = module == .largeFiles ? .trash : config.deletionMode
         state.phase = .cleaning
-        let result = await Cleaner.clean(items, mode: mode, permanent: permanent)
+        let result = await Cleaner.clean(items, mode: mode, permanent: permanent, exclusions: config.exclusions)
         state.lastResult = result
         state.phase = .done
         // Drop what was removed from the results so a re-review stays accurate.
@@ -243,7 +266,7 @@ final class AppModel {
         state.groups.removeAll { $0.items.isEmpty }
         state.selected.subtract(removed)
         if record {
-            log(result, summary: module.title)
+            log(result, summary: module.englishTitle)
         }
         refreshDisk()
         return result
@@ -262,16 +285,19 @@ final class AppModel {
             smartScanStep = m
             let r = await clean(m, record: false)
             total.freed += r.freed
+            total.trashed += r.trashed
             total.removed += r.removed
             total.failed += r.failed
         }
         smartScanStep = nil
         smartFreed = total.freed
+        smartTrashed = total.trashed
+        smartFailures = total.failed.count
         log(total, summary: "Smart Care")
         smartPhase = .done
     }
 
-    private func log(_ result: Cleaner.Result, summary: String) {
+    func log(_ result: Cleaner.Result, summary: String) {
         guard result.removed > 0 else { return }
         Store.append(HistoryEntry(date: .now, trigger: .manual, freed: result.freed, items: result.removed,
                                   failures: result.failed.count, summary: summary))

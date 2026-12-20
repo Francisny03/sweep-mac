@@ -13,12 +13,12 @@ struct OverviewView: View {
             case .scanning:
                 if let step = model.smartScanStep {
                     ScanningView(progress: model.state(step).progress, palette: palette,
-                                 title: "Scanning \(step.title.lowercased())") { model.cancelSmartScan() }
+                                 title: L("Scanning: \(step.title)")) { model.cancelSmartScan() }
                 }
             case .results: results
-            case .cleaning: WorkingView(title: "Cleaning \(model.smartScanStep?.title.lowercased() ?? "")…", palette: palette)
+            case .cleaning: WorkingView(title: L("Cleaning: \(model.smartScanStep?.title ?? "")"), palette: palette)
             case .done:
-                DoneView(freed: model.smartFreed, failures: 0, available: model.disk.free, palette: palette) {
+                DoneView(freed: model.smartFreed, trashed: model.smartTrashed, failures: model.smartFailures, available: model.disk.free, palette: palette) {
                     model.smartPhase = .idle
                 }
             }
@@ -52,10 +52,10 @@ struct OverviewView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if warmth >= 0.5 { lowSpaceAlert }
                     HStack(spacing: 24) {
-                        stat("Used", model.disk.used.formattedBytes)
-                        stat("Total", model.disk.total.formattedBytes)
+                        stat(L("Used"), model.disk.used.formattedBytes)
+                        stat(L("Total"), model.disk.total.formattedBytes)
                         if let last = model.history.first {
-                            stat("Last clean", last.freed.formattedBytes, last.date.formatted(.relative(presentation: .named)))
+                            stat(L("Last clean"), last.freed.formattedBytes, last.date.formatted(.relative(presentation: .named)))
                         }
                     }
                     .padding(.top, 8)
@@ -67,7 +67,7 @@ struct OverviewView: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 40)
             Spacer()
-            BigRoundButton(title: "Scan", caption: "System, developer and project junk", palette: palette,
+            BigRoundButton(title: L("Scan"), caption: L("System, developer and project junk"), palette: palette,
                            alert: warmth >= 0.5) {
                 Task { await model.smartScan() }
             }
@@ -122,14 +122,14 @@ struct OverviewView: View {
     }
 
     private var greeting: String {
-        if warmth >= 0.5 { return "Running out of room" }
-        if warmth > 0 { return "Time for a tidy-up" }
-        return "Looking good"
+        if warmth >= 0.5 { return L("Running out of room") }
+        if warmth > 0 { return L("Time for a tidy-up") }
+        return L("Looking good")
     }
 
     private var diskMessage: String {
         let pct = Int((model.disk.usedFraction * 100).rounded())
-        return "Your disk is \(pct)% full. A scan checks caches, build folders and old dependencies that are safe to remove."
+        return L("Your disk is \(pct)% full. A scan checks caches, build folders and old dependencies that are safe to remove.")
     }
 
     private func stat(_ label: String, _ value: String, _ note: String? = nil) -> some View {
@@ -144,11 +144,11 @@ struct OverviewView: View {
         let c = model.config
         let text: String
         if c.scheduleEnabled, let next = c.nextRun(after: c.lastScheduledRun ?? .now) {
-            text = "Next automatic clean " + next.formatted(.relative(presentation: .named))
+            text = L("Next automatic clean \(next.formatted(.relative(presentation: .named)))")
         } else if c.lowSpaceEnabled {
-            text = "Cleans automatically below \(c.lowSpaceThresholdGB) GB free"
+            text = L("Cleans automatically below \(c.lowSpaceThresholdGB) GB free")
         } else {
-            text = "Automatic cleaning is off"
+            text = L("Automatic cleaning is off")
         }
         return Button { model.module = .automation } label: {
             HStack(spacing: 6) {
@@ -167,7 +167,11 @@ struct OverviewView: View {
             Spacer()
             VStack(spacing: 6) {
                 Text(model.smartFound.formattedBytes).font(.rounded(56, .bold)).monospacedDigit()
-                Text("of junk found").font(.title3).foregroundStyle(.white.opacity(0.75))
+                Text("found, \(model.smartSelected.formattedBytes) selected").font(.title3).foregroundStyle(.white.opacity(0.75))
+                if model.smartSelected < model.smartFound {
+                    Text("Sweep ticks the safest items for you. Review the rest and tick what you don't need.")
+                        .font(.callout).foregroundStyle(.white.opacity(0.6))
+                }
             }
             HStack(spacing: 14) {
                 ForEach(AppModel.smartModules) { m in
@@ -178,14 +182,14 @@ struct OverviewView: View {
             Spacer()
             HStack(spacing: 18) {
                 Spacer()
-                BigRoundButton(title: "Clean", caption: "\(model.smartSelected.formattedBytes) selected", symbol: "trash", palette: palette,
+                BigRoundButton(title: L("Clean"), caption: L("\(model.smartSelected.formattedBytes) selected"), symbol: "trash", palette: palette,
                                enabled: model.smartSelected > 0) {
                     if model.smartUsedSelected.isEmpty { Task { await model.smartClean() } } else { warnUsed = true }
                 }
                 Spacer()
             }
             .overlay(alignment: .bottomLeading) {
-                SecondaryButton(title: "Start over", symbol: "arrow.uturn.left") { model.smartPhase = .idle }
+                SecondaryButton(title: L("Start over"), symbol: "arrow.uturn.left") { model.smartPhase = .idle }
                     .padding(.leading, 32).padding(.bottom, 32)
             }
             .padding(.bottom, 32)
@@ -210,8 +214,8 @@ struct OverviewView: View {
                 }
                 Text(m.title).font(.headline)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(state.selectedSize.formattedBytes).font(.rounded(26, .semibold)).monospacedDigit()
-                    Text("selected of \(state.foundSize.formattedBytes)").font(.caption).foregroundStyle(.white.opacity(0.6))
+                    Text(state.foundSize.formattedBytes).font(.rounded(26, .semibold)).monospacedDigit()
+                    Text(state.selectedSize == 0 ? L("Nothing selected") : L("\(state.selectedSize.formattedBytes) selected")).font(.caption).foregroundStyle(.white.opacity(0.6))
                 }
             }
             .padding(18)

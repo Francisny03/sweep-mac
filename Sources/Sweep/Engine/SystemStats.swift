@@ -22,7 +22,7 @@ final class SystemStats {
     var memoryTotal: UInt64 = ProcessInfo.processInfo.physicalMemory
     var memoryPressure: Int = 0             // 0…100
     var battery: Battery?
-    var networkName = "Network"
+    var networkName = L("Network")
     var downBytesPerSec: Double = 0
     var upBytesPerSec: Double = 0
     var speedTest: SpeedTest = .idle
@@ -265,7 +265,7 @@ final class SystemStats {
         } else if wifi?.powerOn() == true {
             networkName = "Wi‑Fi"
         } else {
-            networkName = "Network"
+            networkName = L("Network")
         }
     }
 
@@ -299,11 +299,11 @@ final class SystemStats {
 extension Double {
     /// "1,2 MB/s" style rate.
     var rateText: String {
-        if self < 1_000 { return "0 KB/s" }
         let f = ByteCountFormatter()
         f.countStyle = .file
         f.allowedUnits = [.useKB, .useMB, .useGB]
-        return f.string(fromByteCount: Int64(self)) + "/s"
+        f.allowsNonnumericFormatting = false
+        return f.string(fromByteCount: self < 1_000 ? 0 : Int64(self)) + "/s"
     }
     /// "245 Mbps" from bits per second.
     var mbpsText: String { String(format: "%.0f Mbps", self / 1_000_000) }

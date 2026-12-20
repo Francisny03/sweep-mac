@@ -91,8 +91,9 @@ struct SecondaryButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if let symbol { Image(systemName: symbol) }
-                Text(title)
+                Text(title).lineLimit(1)
             }
+            .fixedSize()
             .font(.callout.weight(.medium))
             .foregroundStyle(.white)
             .padding(.horizontal, 14).padding(.vertical, 7)
@@ -164,7 +165,7 @@ struct DiskRing: View {
 struct ScanningView: View {
     let progress: ScanProgress
     let palette: Palette
-    var title = "Scanning"
+    var title = L("Scanning")
     let onStop: () -> Void
 
     var body: some View {
@@ -187,7 +188,7 @@ struct ScanningView: View {
             VStack(spacing: 6) {
                 Text(title).font(.title3.weight(.semibold))
                 TimelineView(.periodic(from: .now, by: 0.15)) { _ in
-                    Text(progress.current.isEmpty ? "Looking around…" : progress.current)
+                    Text(progress.current.isEmpty ? L("Looking around…") : progress.current)
                         .font(.callout.monospaced())
                         .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1).truncationMode(.middle)
@@ -195,7 +196,7 @@ struct ScanningView: View {
                 }
             }
             Spacer()
-            SecondaryButton(title: "Stop", symbol: "stop.fill", action: onStop)
+            SecondaryButton(title: L("Stop"), symbol: "stop.fill", action: onStop)
                 .padding(.bottom, 36)
         }
         .foregroundStyle(.white)
@@ -223,6 +224,8 @@ struct WorkingView: View {
 
 struct DoneView: View {
     let freed: Int64
+    /// The part of `freed` that is waiting in the Trash.
+    var trashed: Int64 = 0
     let failures: Int
     let available: Int64
     let palette: Palette
@@ -237,17 +240,26 @@ struct DoneView: View {
             }
             .shadow(color: .black.opacity(0.3), radius: 20, y: 10)
             VStack(spacing: 8) {
-                Text(freed > 0 ? "\(freed.formattedBytes) cleaned" : "Nothing to clean")
+                Text(freed > 0 ? L("\(freed.formattedBytes) cleaned") : failures > 0 ? L("Nothing was removed") : L("Nothing to clean"))
                     .font(.rounded(36, .semibold))
-                Text("You now have \(available.formattedBytes) available.")
+                Text(trashed > 0 ? L("\(trashed.formattedBytes) went to the Trash. Empty it to get the space back.")
+                     : L("You now have \(available.formattedBytes) available."))
                     .font(.title3).foregroundStyle(.white.opacity(0.75))
                 if failures > 0 {
-                    Text("\(failures) item\(failures == 1 ? " was" : "s were") in use or protected and skipped.")
+                    Text(failures == 1 ? L("1 item was in use or protected and skipped.") : L("\(failures) items were in use or protected and skipped."))
                         .font(.callout).foregroundStyle(.white.opacity(0.6))
                 }
             }
             Spacer()
-            SecondaryButton(title: "Done", action: onDone).padding(.bottom, 36)
+            HStack(spacing: 10) {
+                if trashed > 0 {
+                    SecondaryButton(title: L("Open Trash"), symbol: "trash") {
+                        NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
+                    }
+                }
+                SecondaryButton(title: L("Done"), action: onDone)
+            }
+            .padding(.bottom, 36)
         }
         .foregroundStyle(.white)
     }

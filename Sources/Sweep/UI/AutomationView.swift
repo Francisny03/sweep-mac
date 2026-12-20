@@ -20,6 +20,7 @@ struct AutomationView: View {
                     lowSpaceCard($model.config)
                 }
 
+                if model.config.automationEnabled, !Automation.canInstall { moveNotice }
                 whatCard($model.config)
                 historyCard
             }
@@ -28,6 +29,19 @@ struct AutomationView: View {
         }
         .scrollIndicators(.never)
         .onAppear { model.refreshDisk() }
+    }
+
+    /// The agent is only installed by the copy of Sweep in an Applications folder.
+    private var moveNotice: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.coral)
+            Text("Move Sweep to the Applications folder and open it from there. This copy can't start automatic cleaning.")
+                .foregroundStyle(.white.opacity(0.9)).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.callout)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(radius: 14)
     }
 
     // MARK: Cards
@@ -54,7 +68,7 @@ struct AutomationView: View {
     }
 
     private func scheduleCard(_ config: Binding<Config>) -> some View {
-        card("On a schedule", symbol: "calendar", isOn: config.scheduleEnabled) {
+        card(L("On a schedule"), symbol: "calendar", isOn: config.scheduleEnabled) {
             VStack(alignment: .leading, spacing: 12) {
                 Picker("", selection: config.frequency) {
                     ForEach(Frequency.allCases) { Text($0.label).tag($0) }
@@ -102,7 +116,7 @@ struct AutomationView: View {
     private func lowSpaceCard(_ config: Binding<Config>) -> some View {
         let threshold = config.wrappedValue.lowSpaceThresholdGB
         let below = Double(model.disk.free) / 1e9 < Double(threshold)
-        return card("When space runs low", symbol: "internaldrive", isOn: config.lowSpaceEnabled) {
+        return card(L("When space runs low"), symbol: "internaldrive", isOn: config.lowSpaceEnabled) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Clean when free space drops below").foregroundStyle(.white.opacity(0.7))
@@ -115,10 +129,12 @@ struct AutomationView: View {
                     .tint(palette.accent)
                 HStack(spacing: 6) {
                     Circle().fill(below ? Color(hex: 0xF2A65A) : palette.accent).frame(width: 7, height: 7)
-                    Text("\(model.disk.free.formattedBytes) free right now" + (below ? ": this would clean as soon as it is on." : ""))
+                    Text(below ? L("\(model.disk.free.formattedBytes) free right now: this would clean as soon as it is on.")
+                         : L("\(model.disk.free.formattedBytes) free right now"))
                 }
                 .font(.caption).foregroundStyle(.white.opacity(0.75))
-                Text("Checked every 15 minutes, at most once every 6 hours.")
+                Text("Checked every 15 minutes, at most once every 6 hours. Deletes for good: the Trash would not free any space.")
+                    .fixedSize(horizontal: false, vertical: true)
                     .font(.caption).foregroundStyle(.white.opacity(0.5))
             }
             .disabled(!config.wrappedValue.lowSpaceEnabled)
@@ -127,11 +143,11 @@ struct AutomationView: View {
     }
 
     private func whatCard(_ config: Binding<Config>) -> some View {
-        card("What gets cleaned automatically", symbol: "checklist") {
+        card(L("What gets cleaned automatically"), symbol: "checklist") {
             VStack(alignment: .leading, spacing: 14) {
                 LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
                           alignment: .leading, spacing: 10) {
-                    ForEach(Targets.all.filter { $0.id != "installers" }) { target in
+                    ForEach(Targets.automatic) { target in
                         targetToggle(target, config)
                     }
                     Button { config.wrappedValue.autoProjects.toggle() } label: {
@@ -149,9 +165,9 @@ struct AutomationView: View {
                         .toggleStyle(.checkbox)
                         .onChange(of: config.wrappedValue.notify) { _, on in if on { model.requestNotifications() } }
                     Spacer()
-                    Text(model.config.deletionMode == .permanent ? "Items are deleted permanently" : "Items go to the Trash")
+                    Text(model.config.deletionMode == .permanent ? L("Items are deleted permanently") : L("Items go to the Trash"))
                         .font(.caption).foregroundStyle(.white.opacity(0.55))
-                    SecondaryButton(title: runningNow ? "Cleaning…" : "Run now", symbol: "play.fill") {
+                    SecondaryButton(title: runningNow ? L("Cleaning…") : L("Run now"), symbol: "play.fill") {
                         guard !runningNow else { return }
                         runningNow = true
                         Task {
@@ -172,7 +188,7 @@ struct AutomationView: View {
         } label: {
             HStack(spacing: 10) {
                 CheckCircle(state: on, palette: palette)
-                Text(target.title).lineLimit(1)
+                Text(target.name).lineLimit(1)
             }
         }
         .buttonStyle(.plain)
@@ -180,7 +196,7 @@ struct AutomationView: View {
     }
 
     private var historyCard: some View {
-        card("History", symbol: "clock") {
+        card(L("History"), symbol: "clock") {
             if model.history.isEmpty {
                 Text("Nothing cleaned yet.").foregroundStyle(.white.opacity(0.6)).font(.callout)
             } else {
@@ -189,8 +205,8 @@ struct AutomationView: View {
                         HStack(spacing: 12) {
                             Image(systemName: icon(entry.trigger)).frame(width: 18).foregroundStyle(palette.accent)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(label(entry.trigger) + " · " + entry.summary).lineLimit(1)
-                                Text(entry.date.formatted(date: .abbreviated, time: .shortened) + " · \(entry.items) items")
+                                Text(label(entry.trigger) + " · " + entry.localizedSummary).lineLimit(1)
+                                Text(entry.date.formatted(date: .abbreviated, time: .shortened) + " · " + (entry.items == 1 ? L("1 item") : L("\(entry.items) items")))
                                     .font(.caption).foregroundStyle(.white.opacity(0.5))
                             }
                             Spacer()
@@ -211,7 +227,7 @@ struct AutomationView: View {
         switch t { case .manual: "hand.tap"; case .scheduled: "calendar"; case .lowSpace: "internaldrive" }
     }
     private func label(_ t: HistoryEntry.Trigger) -> String {
-        switch t { case .manual: "Manual"; case .scheduled: "Scheduled"; case .lowSpace: "Low space" }
+        switch t { case .manual: L("Manual"); case .scheduled: L("Scheduled"); case .lowSpace: L("Low space") }
     }
 
     private func timeBinding(_ config: Binding<Config>) -> Binding<Date> {

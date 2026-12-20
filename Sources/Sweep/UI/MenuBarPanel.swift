@@ -41,7 +41,7 @@ struct MenuBarPanel: View {
         }
         .onDisappear {
             stats.stop()
-            CrashContext.screen(model.module.title)
+            CrashContext.screen(model.module.englishTitle)
             CrashContext.done()
         }
     }
@@ -53,12 +53,12 @@ struct MenuBarPanel: View {
 
     private var health: (word: String, color: Color, line: String) {
         if warmth >= 0.5 {
-            return ("Low space", .coral, "Your disk is almost full")
+            return (L("Low space"), .coral, L("Your disk is almost full"))
         }
         if warmth > 0 || stats.memoryPressure > 80 {
-            return ("Fair", Color(hex: 0xE9C27A), "A clean-up would help")
+            return (L("Fair"), Color(hex: 0xE9C27A), L("A clean-up would help"))
         }
-        return ("Good", Color(hex: 0x8FD6C4), "Everything looks fine")
+        return (L("Good"), Color(hex: 0x8FD6C4), L("Everything looks fine"))
     }
 
     private var header: some View {
@@ -66,7 +66,7 @@ struct MenuBarPanel: View {
             VStack(alignment: .leading, spacing: 3) {
                 (Text("Mac health: ").foregroundStyle(.white) + Text(health.word).foregroundStyle(health.color))
                     .font(.rounded(21, .bold))
-                Text(Host.current().localizedName ?? "This Mac")
+                Text(Host.current().localizedName ?? L("This Mac"))
                     .font(.rounded(12.5))
                     .foregroundStyle(.white.opacity(0.6))
                     .lineLimit(1)
@@ -87,13 +87,13 @@ struct MenuBarPanel: View {
             Text("\(free.formattedBytes) free")
                 .foregroundStyle(low ? Color.coral : .white.opacity(0.65))
         } action: {
-            CardAction(title: "Free Up", primary: low) { freeUp() }
+            CardAction(title: L("Free Up"), primary: low) { freeUp() }
         }
     }
 
     private var memoryCard: some View {
         let accent = Palette.of(.developer).accent
-        return StatCard(symbol: "memorychip", color: accent, title: "Memory") {
+        return StatCard(symbol: "memorychip", color: accent, title: L("Memory")) {
             Text("Pressure \(stats.memoryPressure)%").foregroundStyle(.white.opacity(0.65))
             Text("\(Self.memory(stats.memoryUsed)) of \(Self.memory(stats.memoryTotal))")
                 .font(.rounded(11))
@@ -105,16 +105,16 @@ struct MenuBarPanel: View {
         let accent = Palette.of(.automation).accent
         let b = stats.battery!
         let status: String = {
-            if b.charged || (b.onPower && b.percent >= 100) { return "Fully charged" }
-            if b.charging { return "Charging" }
-            if b.onPower { return "On power adapter" }
-            if let m = b.minutesLeft { return "\(m / 60) h \(m % 60) min left" }
-            return "On battery"
+            if b.charged || (b.onPower && b.percent >= 100) { return L("Fully charged") }
+            if b.charging { return L("Charging") }
+            if b.onPower { return L("On power adapter") }
+            if let m = b.minutesLeft { return L("\(m / 60) h \(m % 60) min left") }
+            return L("On battery")
         }()
         let symbol = b.charging ? "battery.100percent.bolt"
             : b.percent > 75 ? "battery.100percent" : b.percent > 40 ? "battery.75percent"
             : b.percent > 15 ? "battery.25percent" : "battery.0percent"
-        return StatCard(symbol: symbol, color: accent, title: "Battery", trailing: "\(b.percent)%",
+        return StatCard(symbol: symbol, color: accent, title: L("Battery"), trailing: "\(b.percent)%",
                         trailingColor: b.percent <= 15 ? Color(hex: 0xE88A6A) : nil) {
             Text(status).foregroundStyle(.white.opacity(0.65))
         } action: { EmptyView() }
@@ -153,7 +153,7 @@ struct MenuBarPanel: View {
                     if stats.speedTest == .failed {
                         Text("Couldn't test").font(.rounded(10.5)).foregroundStyle(.white.opacity(0.45))
                     }
-                    CardAction(title: "Test Speed") { stats.runSpeedTest() }
+                    CardAction(title: L("Test Speed")) { stats.runSpeedTest() }
                 }
             case .running:
                 HStack(spacing: 6) {
@@ -194,7 +194,7 @@ struct MenuBarPanel: View {
                     }
                     .buttonStyle(.plain)
                     .pointerStyle(.link)
-                    .help(timer.isActive ? "Stop timer" : "Back")
+                    .help(timer.isActive ? L("Stop timer") : L("Back"))
                 }
             }
             if timer.isActive {
@@ -210,7 +210,7 @@ struct MenuBarPanel: View {
                 HStack(spacing: 6) {
                     Spacer(minLength: 0)
                     CardAction(title: "+5") { timer.addFiveMinutes() }
-                    CardAction(title: timer.isPaused ? "Resume" : "Pause") {
+                    CardAction(title: timer.isPaused ? L("Resume") : L("Pause")) {
                         timer.isPaused ? timer.resume() : timer.pause()
                     }
                 }
@@ -232,14 +232,14 @@ struct MenuBarPanel: View {
                         .font(.rounded(12.5))
                         .foregroundStyle(.white.opacity(0.6))
                 }
-                Text(minutes.map { "= \(Self.durationText($0))" } ?? "e.g. 90, 1h30, 1:30")
+                Text(minutes.map { "= \(Self.durationText($0))" } ?? L("e.g. 90, 1h30, 1:30"))
                     .font(.rounded(11))
                     .foregroundStyle(.white.opacity(0.45))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 HStack {
                     Spacer(minLength: 0)
-                    CardAction(title: "Start") { startCustom(minutes) }
+                    CardAction(title: L("Start")) { startCustom(minutes) }
                         .disabled(minutes == nil)
                         .opacity(minutes == nil ? 0.5 : 1)
                 }
@@ -250,10 +250,10 @@ struct MenuBarPanel: View {
                 Spacer(minLength: 0)
                 HStack {
                     Spacer(minLength: 0)
-                    CardAction(title: "Stop") { timer.silence() }
+                    CardAction(title: L("Stop")) { timer.silence() }
                 }
             } else {
-                Text(timer.justFinished ? "Time's up" : "Minutes")
+                Text(timer.justFinished ? L("Time's up") : L("Minutes"))
                     .font(.rounded(12.5, timer.justFinished ? .semibold : .regular))
                     .foregroundStyle(timer.justFinished ? accent : .white.opacity(0.65))
                 Spacer(minLength: 0)
@@ -341,12 +341,12 @@ struct MenuBarPanel: View {
         let c = model.config
         let on = c.automationEnabled
         let text: String = {
-            if c.lowSpaceEnabled && c.scheduleEnabled { return "Auto-clean: scheduled, below \(c.lowSpaceThresholdGB) GB" }
-            if c.lowSpaceEnabled { return "Auto-clean below \(c.lowSpaceThresholdGB) GB free" }
+            if c.lowSpaceEnabled && c.scheduleEnabled { return L("Auto-clean: scheduled, below \(c.lowSpaceThresholdGB) GB") }
+            if c.lowSpaceEnabled { return L("Auto-clean below \(c.lowSpaceThresholdGB) GB free") }
             if c.scheduleEnabled, let next = c.nextRun(after: .now) {
-                return "Next clean \(next.formatted(.relative(presentation: .named)))"
+                return L("Next clean \(next.formatted(.relative(presentation: .named)))")
             }
-            return "Automatic cleaning is off"
+            return L("Automatic cleaning is off")
         }()
         return Button { show(.automation) } label: {
             HStack(spacing: 8) {
@@ -381,24 +381,24 @@ struct MenuBarPanel: View {
         let c = model.config
         let lastClean = model.history.first?.date
         if warmth > 0 {
-            return Tip(symbol: "sparkles", title: "Make some room",
-                       body: "Only \(stats.disk.free.formattedBytes) left. Smart Care finds caches, build folders and old dependencies you can remove.",
-                       button: "Scan now", run: freeUp)
+            return Tip(symbol: "sparkles", title: L("Make some room"),
+                       body: L("Only \(stats.disk.free.formattedBytes) left. Smart Care finds caches, build folders and old dependencies you can remove."),
+                       button: L("Scan now"), run: freeUp)
         }
         if !c.automationEnabled {
-            return Tip(symbol: "clock.arrow.circlepath", title: "Let Sweep clean for you",
-                       body: "Turn on a weekly clean, or clean automatically when free space runs low.",
-                       button: "Set up", run: { show(.automation) })
+            return Tip(symbol: "clock.arrow.circlepath", title: L("Let Sweep clean for you"),
+                       body: L("Turn on a weekly clean, or clean automatically when free space runs low."),
+                       button: L("Set up"), run: { show(.automation) })
         }
         if lastClean == nil || lastClean! < Date.now.addingTimeInterval(-14 * 86_400) {
-            return Tip(symbol: "sparkles", title: "Time for a tidy-up",
-                       body: "Build folders and caches pile up fast. A quick scan shows what can go.",
-                       button: "Scan now", run: freeUp)
+            return Tip(symbol: "sparkles", title: L("Time for a tidy-up"),
+                       body: L("Build folders and caches pile up fast. A quick scan shows what can go."),
+                       button: L("Scan now"), run: freeUp)
         }
         let last = model.history.first!
-        return Tip(symbol: "checkmark.seal", title: "All tidy",
-                   body: "Last clean freed \(last.freed.formattedBytes) \(last.date.formatted(.relative(presentation: .named))).",
-                   button: "Scan anyway", run: freeUp)
+        return Tip(symbol: "checkmark.seal", title: L("All tidy"),
+                   body: L("Last clean: \(last.freed.formattedBytes), \(last.date.formatted(.relative(presentation: .named)))."),
+                   button: L("Scan anyway"), run: freeUp)
     }
 
     private var suggestion: some View {
@@ -441,7 +441,7 @@ struct MenuBarPanel: View {
 
     private var footer: some View {
         HStack {
-            FooterIcon(symbol: "power", help: "Quit Sweep") { NSApp.terminate(nil) }
+            FooterIcon(symbol: "power", help: L("Quit Sweep")) { NSApp.terminate(nil) }
             Spacer()
             Button { show(.overview) } label: {
                 Text("Open Sweep").font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.9))
@@ -449,7 +449,7 @@ struct MenuBarPanel: View {
             .buttonStyle(.plain)
             .pointerStyle(.link)
             Spacer()
-            FooterIcon(symbol: "gearshape", help: "Settings") { AppWindows.openSettings() }
+            FooterIcon(symbol: "gearshape", help: L("Settings")) { AppWindows.openSettings() }
         }
         .padding(.top, 2)
     }

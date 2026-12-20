@@ -165,8 +165,8 @@ final class FocusTimer {
     private func scheduleNotification(after seconds: TimeInterval) {
         guard seconds >= 1 else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Time's up"
-        content.body = "Your Sweep timer has finished."
+        content.title = L("Time's up")
+        content.body = L("Your Sweep timer has finished.")
         content.sound = nil  // the app plays its own beeps
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: notificationID, content: content, trigger: trigger))

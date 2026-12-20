@@ -12,6 +12,7 @@ APP=dist/Sweep.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Sweep"
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
 
 # Icon
 ICONSET=$(mktemp -d)/AppIcon.iconset
@@ -30,6 +31,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleName</key><string>Sweep</string>
   <key>CFBundleDisplayName</key><string>Sweep</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string></array>
   <key>CFBundleIdentifier</key><string>com.sweep.app</string>
   <key>NSLocationWhenInUseUsageDescription</key><string>macOS shares the name of your Wi-Fi network only with apps allowed to use Location. Sweep never reads where you are.</string>
   <key>NSLocationUsageDescription</key><string>macOS shares the name of your Wi-Fi network only with apps allowed to use Location. Sweep never reads where you are.</string>

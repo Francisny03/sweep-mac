@@ -13,6 +13,28 @@ extension ShapeStyle where Self == LinearGradient {
     }
 }
 
+/// "Update now" when Sweep can replace itself, "Download" when it can't (or after it failed).
+@MainActor private var updateTitle: String {
+    let updates = Updates.shared
+    if updates.isInstalling { return L("Updating…") }
+    return updates.canInstall ? L("Update now") : L("Download")
+}
+
+/// What the update is doing, or `idle` when nothing is going on.
+private struct UpdateStatus<Idle: View>: View {
+    @State private var updates = Updates.shared
+    @ViewBuilder let idle: Idle
+
+    var body: some View {
+        switch updates.step {
+        case .idle: idle
+        case .downloading(let done): Text("Downloading… \(Int(done * 100))%").monospacedDigit()
+        case .installing: Text("Checking and installing… Sweep will reopen.")
+        case .failed(let reason): Text(reason)
+        }
+    }
+}
+
 /// Slim bar at the top of Smart Care when a new version is out.
 struct UpdateBar: View {
     let release: Updates.Release
@@ -21,17 +43,20 @@ struct UpdateBar: View {
     var body: some View {
         HStack(spacing: 12) {
             UpdateIcon(size: 30)
-            (Text("Sweep \(release.version) is available. ").fontWeight(.semibold)
-             + Text("You have \(Updates.currentVersion).").foregroundColor(.white.opacity(0.85)))
-                .lineLimit(1)
+            UpdateStatus {
+                (Text("Sweep \(release.version) is available.").fontWeight(.semibold)
+                 + Text(verbatim: " ")
+                 + Text("You have \(Updates.currentVersion).").foregroundColor(.white.opacity(0.85)))
+            }
+            .lineLimit(2)
             Spacer(minLength: 8)
             Button("What's new") { updates.showWhatsNew = true }
                 .buttonStyle(.plain)
                 .pointerStyle(.link)
                 .fontWeight(.semibold)
                 .foregroundStyle(.white.opacity(0.9))
-            Button(action: updates.download) {
-                Text("Download").fontWeight(.semibold)
+            Button(action: updates.install) {
+                Text(updateTitle).fontWeight(.semibold)
                     .foregroundStyle(Color.updateDeep)
                     .padding(.horizontal, 14).padding(.vertical, 6)
                     .background(.white, in: Capsule())
@@ -64,7 +89,7 @@ struct UpdateCard: View {
             UpdateIcon(size: 36)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Sweep \(release.version) is available").font(.rounded(15, .bold))
-                Text(summary)
+                UpdateStatus { Text(summary) }
                     .font(.rounded(12.5))
                     .foregroundStyle(.white.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
@@ -82,8 +107,8 @@ struct UpdateCard: View {
                         .pointerStyle(.link)
                         .foregroundStyle(.white.opacity(0.85))
                         .padding(.horizontal, 6)
-                    Button(action: updates.download) {
-                        Text("Download")
+                    Button(action: updates.install) {
+                        Text(updateTitle)
                             .foregroundStyle(Color.updateDeep)
                             .padding(.horizontal, 14).padding(.vertical, 6)
                             .background(.white, in: Capsule())
@@ -103,8 +128,7 @@ struct UpdateCard: View {
     }
 
     private var summary: String {
-        let first = ReleaseNote.parse(release.notes).first.map { ". New: \($0.title.lowercased())" } ?? "."
-        return "You have \(Updates.currentVersion)\(first)"
+        L("You have \(Updates.currentVersion).")
     }
 }
 
@@ -174,8 +198,8 @@ struct WhatsNewSheet: View {
                     .fontWeight(.semibold)
                     .foregroundStyle(.white.opacity(0.85))
                     .keyboardShortcut(.cancelAction)
-                Button(action: updates.download) {
-                    Text("Download \(release.version)").fontWeight(.bold)
+                Button(action: updates.install) {
+                    Text(updateTitle).fontWeight(.bold)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 18).padding(.vertical, 8)
                         .background(.updateGradient, in: Capsule())
@@ -183,6 +207,11 @@ struct WhatsNewSheet: View {
                 .buttonStyle(.plain)
                 .pointerStyle(.link)
                 .keyboardShortcut(.defaultAction)
+                .disabled(updates.isInstalling)
+                .opacity(updates.isInstalling ? 0.5 : 1)
+            }
+            if updates.step != .idle {
+                UpdateStatus { EmptyView() }.font(.callout).foregroundStyle(.white.opacity(0.85))
             }
         }
         .foregroundStyle(.white)
@@ -196,7 +225,7 @@ struct WhatsNewSheet: View {
     }
 
     private var header: String {
-        guard let date = release.date else { return "Version \(release.version)" }
-        return "Version \(release.version) · \(date.formatted(date: .abbreviated, time: .omitted))"
+        guard let date = release.date else { return L("Version \(release.version)") }
+        return L("Version \(release.version)") + " · " + date.formatted(date: .abbreviated, time: .omitted)
     }
 }

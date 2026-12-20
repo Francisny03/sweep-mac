@@ -53,21 +53,24 @@ enum Scanner {
 
     // MARK: Junk targets
 
-    static func scan(targets: [JunkTarget], progress: ScanProgress) async -> [CleanGroup] {
+    static func scan(targets: [JunkTarget], exclusions: Exclusions, progress: ScanProgress) async -> [CleanGroup] {
         var groups: [CleanGroup] = []
         for target in targets {
             if progress.isCancelled { break }
-            let items = await scan(target: target, progress: progress)
+            let items = await scan(target: target, exclusions: exclusions, progress: progress)
             guard !items.isEmpty else { continue }
-            groups.append(CleanGroup(id: target.id, title: target.title, subtitle: target.subtitle,
+            groups.append(CleanGroup(id: target.id, title: target.name, subtitle: target.summary,
                                      symbol: target.symbol, items: items.sorted { $0.size > $1.size },
                                      selectedByDefault: target.defaultOn,
-                                     alwaysPermanent: target.alwaysPermanent))
+                                     alwaysPermanent: target.alwaysPermanent, historyName: target.title))
         }
         return groups.sorted { $0.size > $1.size }
     }
 
-    static func scan(target: JunkTarget, progress: ScanProgress) async -> [CleanItem] {
+    static func scan(target: JunkTarget, exclusions: Exclusions, progress: ScanProgress) async -> [CleanItem] {
+        if case .tool(let source) = target.mode {
+            return await DevTools.items(for: source, progress: progress).filter { !exclusions.protects($0.url) }
+        }
         var candidates: [URL] = []
         for root in target.urls where fm.fileExists(atPath: root.path) {
             switch target.mode {
@@ -79,8 +82,11 @@ enum Scanner {
             case .files(let exts):
                 let children = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
                 candidates += children.filter { exts.contains($0.pathExtension.lowercased()) }
+            case .tool:
+                break
             }
         }
+        candidates.removeAll(where: exclusions.protects)
         let isArchives = target.id == "xcode-archives"
         return await sizedItems(candidates, progress: progress) { url in
             let summary = isArchives ? Peek.archiveFolderSummary(url) : nil
@@ -131,7 +137,7 @@ enum Scanner {
     ]
 
     /// Walks project folders and finds rebuildable artifacts.
-    static func findArtifacts(in roots: [URL], kinds: Set<ArtifactKind>, progress: ScanProgress) -> [Artifact] {
+    static func findArtifacts(in roots: [URL], kinds: Set<ArtifactKind>, exclusions: Exclusions, progress: ScanProgress) -> [Artifact] {
         var found: [Artifact] = []
         var seen = Set<String>()
         for root in roots where fm.fileExists(atPath: root.path) {
@@ -143,14 +149,14 @@ enum Scanner {
                 guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
                       values.isDirectory == true, values.isSymbolicLink != true else { continue }
                 let name = url.lastPathComponent
-                if enumerator.level > 9 || skippedFolders.contains(name) {
+                if enumerator.level > 9 || skippedFolders.contains(name) || exclusions.covers(url) {
                     enumerator.skipDescendants()
                     continue
                 }
                 let parent = url.deletingLastPathComponent()
                 if let kind = ArtifactKind.match(folder: name, siblings: { fm.fileExists(atPath: parent.appendingPathComponent($0).path) }) {
                     enumerator.skipDescendants()
-                    if kinds.contains(kind), seen.insert(url.path).inserted {
+                    if kinds.contains(kind), !exclusions.protects(url), seen.insert(url.path).inserted {
                         found.append(Artifact(url: url, kind: kind, project: parent))
                     }
                     continue
@@ -178,8 +184,8 @@ enum Scanner {
     }
 
     /// Finds artifacts in the given roots and groups them per project.
-    static func scanProjects(roots: [URL], kinds: Set<ArtifactKind>, inactiveDays: Int, progress: ScanProgress) async -> [CleanGroup] {
-        let artifacts = findArtifacts(in: roots, kinds: kinds, progress: progress)
+    static func scanProjects(roots: [URL], kinds: Set<ArtifactKind>, inactiveDays: Int, exclusions: Exclusions, progress: ScanProgress) async -> [CleanGroup] {
+        let artifacts = findArtifacts(in: roots, kinds: kinds, exclusions: exclusions, progress: progress)
         let items = await sizedItems(artifacts.map(\.url), progress: progress) { url in
             let kind = artifacts.first { $0.url == url }?.kind
             return (url.lastPathComponent, kind?.label ?? "")
@@ -198,7 +204,7 @@ enum Scanner {
         return grouped.map { project, items in
             let activity = lastActivity(of: project)
             let inactive = activity.map { $0 < cutoff } ?? true
-            let when = activity.map { "edited " + $0.formatted(.relative(presentation: .named)) } ?? "never edited"
+            let when = activity.map { L("edited \($0.formatted(.relative(presentation: .named)))") } ?? L("never edited")
             let isFlutter = fm.fileExists(atPath: project.appendingPathComponent("pubspec.yaml").path)
             let isNode = fm.fileExists(atPath: project.appendingPathComponent("package.json").path)
             let symbol = isFlutter ? "bird" : isNode ? "curlybraces" : "folder"
@@ -212,7 +218,7 @@ enum Scanner {
 
     // MARK: Large files
 
-    static func scanLargeFiles(minimumBytes: Int64, progress: ScanProgress) -> [CleanGroup] {
+    static func scanLargeFiles(minimumBytes: Int64, exclusions: Exclusions, progress: ScanProgress) -> [CleanGroup] {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .contentModificationDateKey, .isPackageKey]
         guard let enumerator = fm.enumerator(at: home, includingPropertiesForKeys: Array(keys),
                                              options: [.skipsHiddenFiles], errorHandler: { _, _ in true })
@@ -225,7 +231,7 @@ enum Scanner {
                 let name = url.lastPathComponent
                 // Media libraries (Photos, Music, TV, iMovie...) hold personal data: never offer them for removal.
                 let isLibrary = protectedLibraryExtensions.contains(url.pathExtension.lowercased())
-                if (enumerator.level == 1 && name == "Library") || name == "node_modules" || name == "Pods" || name == "build" || isLibrary {
+                if (enumerator.level == 1 && name == "Library") || name == "node_modules" || name == "Pods" || name == "build" || isLibrary || exclusions.covers(url) {
                     enumerator.skipDescendants()
                     continue
                 } else if enumerator.level <= 3 {
@@ -235,7 +241,7 @@ enum Scanner {
                 if v.isPackage == true {
                     enumerator.skipDescendants()
                     let size = Scanner.size(of: url)
-                    if size >= minimumBytes {
+                    if size >= minimumBytes, !exclusions.protects(url) {
                         progress.add(size)
                         items["Apps & bundles", default: []].append(CleanItem(url: url, name: url.lastPathComponent, detail: displayPath(url.deletingLastPathComponent()), size: size, modified: v.contentModificationDate))
                     }
@@ -244,7 +250,7 @@ enum Scanner {
             }
             guard v.isRegularFile == true else { continue }
             let size = Int64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0)
-            guard size >= minimumBytes else { continue }
+            guard size >= minimumBytes, !exclusions.protects(url) else { continue }
             progress.add(size)
             items[kind(of: url), default: []].append(CleanItem(url: url, name: url.lastPathComponent,
                                                                 detail: displayPath(url.deletingLastPathComponent()),
@@ -253,7 +259,7 @@ enum Scanner {
         let symbols = ["Videos": "film", "Disk images & installers": "opticaldiscdrive", "Archives": "doc.zipper",
                        "Apps & bundles": "app", "Other files": "doc"]
         return items.map { kind, list in
-            CleanGroup(id: kind, title: kind, subtitle: "\(list.count) file\(list.count == 1 ? "" : "s")",
+            CleanGroup(id: kind, title: tr(kind), subtitle: list.count == 1 ? L("1 file") : L("\(list.count) files"),
                        symbol: symbols[kind] ?? "doc", items: list.sorted { $0.size > $1.size }, selectedByDefault: false)
         }
         .sorted { $0.size > $1.size }

@@ -16,13 +16,21 @@ enum Automation {
 
     static var isInstalled: Bool { FileManager.default.fileExists(atPath: plistURL.path) }
 
+    /// Only a copy of Sweep in an Applications folder may run the agent. A copy opened from a disk image,
+    /// Downloads or a build folder can disappear, and would take automatic cleaning away from the real one.
+    static var canInstall: Bool { canInstall(from: Bundle.main.bundlePath) }
+
+    static func canInstall(from bundlePath: String, home: String = NSHomeDirectory()) -> Bool {
+        bundlePath.hasSuffix(".app") && (bundlePath.hasPrefix("/Applications/") || bundlePath.hasPrefix(home + "/Applications/"))
+    }
+
     /// Installs, refreshes or removes the agent to match the config.
     static func sync(with config: Config) {
         if config.automationEnabled { install() } else { uninstall() }
     }
 
     static func install() {
-        guard let executable = Bundle.main.executablePath else { return }
+        guard canInstall, let executable = Bundle.main.executablePath else { return }
         let plist: [String: Any] = [
             "Label": label,
             "ProgramArguments": [executable, "--auto"],
@@ -103,20 +111,22 @@ enum Automation {
     /// Scans the auto-clean targets (and inactive projects) and removes everything selected by default.
     static func performClean(config: Config, trigger: HistoryEntry.Trigger) async -> HistoryEntry {
         let progress = ScanProgress()
-        let targets = Targets.all.filter { config.autoTargets.contains($0.id) }
-        var groups = await Scanner.scan(targets: targets, progress: progress)
+        let targets = Targets.automatic.filter { config.autoTargets.contains($0.id) }
+        var groups = await Scanner.scan(targets: targets, exclusions: config.exclusions, progress: progress)
         // Never remove SDK / Gradle versions a project still points to: nobody is there to confirm.
         UsageIndex.annotate(&groups, roots: config.rootURLs)
         for g in groups.indices { groups[g].items.removeAll(where: \.isUsedByProject) }
         if config.autoProjects {
             let projects = await Scanner.scanProjects(roots: config.rootURLs, kinds: config.artifactKinds,
-                                                      inactiveDays: config.inactiveDays, progress: progress)
+                                                      inactiveDays: config.inactiveDays, exclusions: config.exclusions, progress: progress)
             groups += projects.filter(\.selectedByDefault)
         }
         let items = groups.flatMap(\.items)
         let permanent = Set(groups.filter(\.alwaysPermanent).flatMap(\.items).map(\.url))
-        let result = await Cleaner.clean(items, mode: config.deletionMode, permanent: permanent)
-        let summary = groups.prefix(3).map(\.title).joined(separator: ", ")
+        // Moving to the Trash frees nothing: a low-space clean has to delete for good. It only takes rebuildable files.
+        let mode: DeletionMode = trigger == .lowSpace ? .permanent : config.deletionMode
+        let result = await Cleaner.clean(items, mode: mode, permanent: permanent, exclusions: config.exclusions)
+        let summary = groups.prefix(3).map { $0.historyName ?? $0.title }.joined(separator: ", ")
         let entry = HistoryEntry(date: .now, trigger: trigger, freed: result.freed, items: result.removed,
                                  failures: result.failed.count, summary: summary)
         Store.append(entry)
@@ -126,8 +136,8 @@ enum Automation {
     static func notify(_ entry: HistoryEntry) async {
         let center = UNUserNotificationCenter.current()
         let content = UNMutableNotificationContent()
-        content.title = entry.trigger == .lowSpace ? "Disk was running low" : "Scheduled clean finished"
-        content.body = "Freed \(entry.freed.formattedBytes). Now \(Disk.usage().free.formattedBytes) available."
+        content.title = entry.trigger == .lowSpace ? L("Disk was running low") : L("Scheduled clean finished")
+        content.body = L("Cleaned \(entry.freed.formattedBytes). \(Disk.usage().free.formattedBytes) available now.")
         let request = UNNotificationRequest(identifier: entry.id.uuidString, content: content, trigger: nil)
         try? await center.add(request)
     }

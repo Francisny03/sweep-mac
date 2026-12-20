@@ -14,15 +14,15 @@ struct ModuleView: View {
             case .idle:
                 IntroView(module: module) { Task { await model.scan(module) } }
             case .scanning:
-                ScanningView(progress: state.progress, palette: palette, title: "Scanning \(module.title.lowercased())") {
+                ScanningView(progress: state.progress, palette: palette, title: L("Scanning: \(module.title)")) {
                     model.cancelScan(module)
                 }
             case .results:
                 ReviewView(module: module, state: state)
             case .cleaning:
-                WorkingView(title: "Cleaning…", palette: palette)
+                WorkingView(title: L("Cleaning…"), palette: palette)
             case .done:
-                DoneView(freed: state.lastResult?.freed ?? 0, failures: state.lastResult?.failed.count ?? 0,
+                DoneView(freed: state.lastResult?.freed ?? 0, trashed: state.lastResult?.trashed ?? 0, failures: state.lastResult?.failed.count ?? 0,
                          available: model.disk.free, palette: palette) {
                     if state.groups.isEmpty { state.reset() } else { state.phase = .results }
                 }
@@ -59,7 +59,7 @@ struct IntroView: View {
                     .padding(.top, 10)
                     if module == .projects || module == .largeFiles {
                         SettingsLink {
-                            Text(module == .projects ? "Change folders…" : "Change size limit…")
+                            Text(module == .projects ? L("Change folders…") : L("Change size limit…"))
                                 .font(.callout.weight(.medium)).underline()
                                 .foregroundStyle(palette.accent)
                         }
@@ -74,7 +74,7 @@ struct IntroView: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 40)
             Spacer()
-            BigRoundButton(title: "Scan", palette: palette, action: onScan)
+            BigRoundButton(title: L("Scan"), palette: palette, action: onScan)
                 .padding(.bottom, 32)
         }
     }
@@ -82,16 +82,16 @@ struct IntroView: View {
     private var bullets: [String] {
         switch module {
         case .system, .developer:
-            return Targets.targets(for: module).prefix(6).map(\.title)
+            return Targets.targets(for: module).prefix(6).map(\.name)
         case .projects:
             let kinds = ArtifactKind.allCases.filter { model.config.artifactKinds.contains($0) }.prefix(5).map(\.label)
-            return ["Looks for " + kinds.joined(separator: ", "),
-                    "In " + model.config.projectRoots.prefix(4).joined(separator: ", ") + (model.config.projectRoots.count > 4 ? "…" : ""),
-                    "Projects untouched for \(model.config.inactiveDays)+ days are selected for you"]
+            return [L("Looks for \(kinds.joined(separator: ", "))"),
+                    L("In \(model.config.projectRoots.prefix(4).joined(separator: ", ") + (model.config.projectRoots.count > 4 ? "…" : ""))"),
+                    L("Projects untouched for \(model.config.inactiveDays)+ days are selected for you")]
         case .largeFiles:
-            return ["Files bigger than \(Int64(model.config.largeFileMinimumMB * 1_000_000).formattedBytes) in your home folder",
-                    "Nothing is selected for you: you choose",
-                    "Removed files go to the Trash"]
+            return [L("Files bigger than \(Int64(model.config.largeFileMinimumMB * 1_000_000).formattedBytes) in your home folder"),
+                    L("Nothing is selected for you: you choose"),
+                    L("Removed files go to the Trash")]
         default:
             return []
         }
@@ -112,20 +112,20 @@ struct ReviewView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(state.foundSize.formattedBytes)
                         .font(.rounded(40, .bold)).monospacedDigit()
-                    Text("found in \(module.title.lowercased())").foregroundStyle(.white.opacity(0.7))
+                    Text("found · \(module.title)").foregroundStyle(.white.opacity(0.7))
                 }
                 Spacer()
                 HStack(spacing: 8) {
                     if module == .projects {
-                        SecondaryButton(title: "Inactive only") {
+                        SecondaryButton(title: L("Inactive only")) {
                             state.clearSelection()
                             state.selected = Set(state.groups.filter(\.selectedByDefault).flatMap(\.items).map(\.url))
                         }
                     }
-                    SecondaryButton(title: "All") { state.selectAllSafe() }
+                    SecondaryButton(title: L("All")) { state.selectAllSafe() }
                         .help("Selects everything except versions your projects use")
-                    SecondaryButton(title: "None") { state.clearSelection() }
-                    SecondaryButton(title: "Rescan", symbol: "arrow.clockwise") { Task { await model.scan(module) } }
+                    SecondaryButton(title: L("None")) { state.clearSelection() }
+                    SecondaryButton(title: L("Rescan"), symbol: "arrow.clockwise") { Task { await model.scan(module) } }
                 }
             }
 
@@ -137,7 +137,7 @@ struct ReviewView: View {
 
             HStack {
                 Spacer()
-                BigRoundButton(title: "Clean", caption: state.selectedSize > 0 ? "\(state.selectedSize.formattedBytes) selected" : "Nothing selected",
+                BigRoundButton(title: L("Clean"), caption: state.selectedSize > 0 ? L("\(state.selectedSize.formattedBytes) selected") : L("Nothing selected"),
                                symbol: "trash", palette: palette, enabled: state.selectedSize > 0) {
                     if state.usedSelectedItems.isEmpty { Task { await model.clean(module) } } else { warnUsed = true }
                 }
@@ -191,11 +191,11 @@ struct ReviewView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(group.title).font(.headline)
-                        Text(group.alwaysPermanent ? "Deleted permanently" : group.subtitle)
+                        Text(group.alwaysPermanent ? L("Deleted permanently") : group.subtitle)
                             .font(.caption).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                     }
                     Spacer()
-                    CountTag(text: "\(group.items.count) item\(group.items.count == 1 ? "" : "s")")
+                    CountTag(text: group.items.count == 1 ? L("1 item") : L("\(group.items.count) items"))
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
@@ -205,7 +205,8 @@ struct ReviewView: View {
                             ItemRow(item: item, checkState: state.rowState(item), palette: palette,
                                     toggle: { state.toggle(item: item) },
                                     isChildSelected: { state.isChildSelected($0, in: item.url) },
-                                    toggleChild: { child, all in state.toggleChild(child, in: item.url, all: all) })
+                                    toggleChild: { child, all in state.toggleChild(child, in: item.url, all: all) },
+                                    exclude: { model.exclude(item.url) })
                         }
                     }
                     .padding(6)
@@ -224,6 +225,7 @@ struct ItemRow: View {
     let toggle: () -> Void
     let isChildSelected: (URL) -> Bool
     let toggleChild: (CleanItem, [CleanItem]) -> Void
+    let exclude: () -> Void
     @State private var hovering = false
     @State private var expanded = false
     @State private var contents: Peek.Contents?
@@ -236,7 +238,7 @@ struct ItemRow: View {
                 }
                 .buttonStyle(.plain)
                 .pointerStyle(.link)
-                .help(checkState == false ? "Remove all of it" : "Don't remove")
+                .help(checkState == false ? L("Remove all of it") : L("Don't remove"))
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.white.opacity(0.5))
@@ -273,21 +275,47 @@ struct ItemRow: View {
         contents.entries.map { CleanItem(url: $0.url, name: $0.name, detail: $0.info ?? "", size: $0.size, modified: nil) }
     }
 
+    @ViewBuilder
     private var details: some View {
+        if case .docker = item.removal {
+            Text("Removed by Docker itself. Your containers and volumes stay.")
+                .font(.caption).foregroundStyle(.white.opacity(0.65))
+                .padding(.leading, 48).padding(.bottom, 10)
+        } else {
+            fileDetails
+        }
+    }
+
+    private var excludeButton: some View {
+        SecondaryButton(title: L("Never touch"), symbol: "hand.raised", action: exclude)
+            .help("Adds it to the exclusions in Settings")
+    }
+
+    private var copyButton: some View {
+        SecondaryButton(title: L("Copy path"), symbol: "doc.on.doc") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(item.url.path, forType: .string)
+        }
+    }
+
+    private var finderButton: some View {
+        SecondaryButton(title: L("Show in Finder"), symbol: "magnifyingglass") {
+            NSWorkspace.shared.activateFileViewerSelecting([item.url])
+        }
+    }
+
+    private var fileDetails: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text(item.url.path)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.white.opacity(0.8))
-                    .textSelection(.enabled)
-                    .lineLimit(2)
-                Spacer(minLength: 8)
-                SecondaryButton(title: "Copy path", symbol: "doc.on.doc") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(item.url.path, forType: .string)
-                }
-                SecondaryButton(title: "Show in Finder", symbol: "magnifyingglass") {
-                    NSWorkspace.shared.activateFileViewerSelecting([item.url])
+            Text(item.url.path)
+                .font(.caption.monospaced())
+                .foregroundStyle(.white.opacity(0.8))
+                .textSelection(.enabled)
+                .lineLimit(2)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { excludeButton; copyButton; finderButton }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) { excludeButton; copyButton }
+                    finderButton
                 }
             }
             if let contents {
@@ -306,6 +334,8 @@ struct ItemRow: View {
                                 .buttonStyle(.plain)
                                 .pointerStyle(.link)
                                 .help("Remove only this one")
+                                // A simulator or an emulator goes whole or not at all.
+                                .opacity(item.canOpen ? 1 : 0).disabled(!item.canOpen).accessibilityHidden(!item.canOpen)
                                 Image(systemName: entry.isDirectory ? "folder" : "doc")
                                     .frame(width: 16).foregroundStyle(.white.opacity(0.6))
                                 VStack(alignment: .leading, spacing: 1) {
@@ -354,17 +384,17 @@ struct UsageLine: View {
                 .frame(width: 7, height: 7)
             Text(text).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
         }
-        .help(isUsed ? "A project on this Mac points to this version: keep it." : "No project in your folders asks for this version: safe to remove.")
+        .help(isUsed ? L("A project on this Mac points to this version: keep it.") : L("No project in your folders asks for this version: safe to remove."))
     }
 
     private var isUsed: Bool { if case .usedBy = usage { true } else { false } }
 
     private var text: String {
         switch usage {
-        case .unused: return "Not used by any project"
+        case .unused: return L("Not used by any project")
         case .usedBy(let projects):
             let shown = projects.prefix(2).joined(separator: ", ")
-            return "Used by " + shown + (projects.count > 2 ? " +\(projects.count - 2)" : "")
+            return L("Used by \(shown + (projects.count > 2 ? " +\(projects.count - 2)" : ""))")
         }
     }
 }
@@ -373,8 +403,8 @@ extension View {
     /// Asks before removing Gradle / Flutter versions that a project still uses.
     func usedItemsWarning(items: [CleanItem], isPresented: Binding<Bool>,
                           skip: @escaping () -> Void, deleteAnyway: @escaping () -> Void) -> some View {
-        alert(items.count == 1 ? "1 selected item is used by your projects"
-                               : "\(items.count) selected items are used by your projects",
+        alert(items.count == 1 ? L("1 selected item is used by your projects")
+                               : L("\(items.count) selected items are used by your projects"),
               isPresented: isPresented) {
             Button("Skip those and clean", action: skip).keyboardShortcut(.defaultAction)
             Button("Delete anyway", role: .destructive, action: deleteAnyway)
@@ -389,10 +419,11 @@ enum UsedWarningText {
     static func message(for items: [CleanItem]) -> String {
         let lines = items.prefix(6).map { item -> String in
             guard case .usedBy(let projects) = item.usage else { return item.name }
-            return "\(item.name): used by \(projects.prefix(3).joined(separator: ", "))\(projects.count > 3 ? " +\(projects.count - 3)" : "")"
+            let shown = projects.prefix(3).joined(separator: ", ") + (projects.count > 3 ? " +\(projects.count - 3)" : "")
+            return L("\(item.name): used by \(shown)")
         }
-        let more = items.count > 6 ? "\nand \(items.count - 6) more" : ""
+        let more = items.count > 6 ? "\n" + L("and \(items.count - 6) more") : ""
         return lines.joined(separator: "\n") + more
-            + "\n\nIf you delete them, those projects will download them again on their next build."
+            + "\n\n" + L("If you delete them, those projects will download them again on their next build.")
     }
 }

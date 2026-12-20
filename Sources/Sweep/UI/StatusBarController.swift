@@ -174,7 +174,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
             image?.isTemplate = dot == nil
             image?.setName(name)
             button.image = image
-            button.setAccessibilityLabel(lowSpace ? "Sweep, disk almost full" : dot != nil ? "Sweep, update available" : "Sweep")
+            button.setAccessibilityLabel(lowSpace ? L("Sweep, disk almost full") : dot != nil ? L("Sweep, update available") : "Sweep")
         }
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         let text = title.isEmpty ? "" : " " + title
