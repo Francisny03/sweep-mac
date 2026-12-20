@@ -141,7 +141,6 @@
 "No emulator uses it" = "Aucun émulateur ne l’utilise";
 "No other files found for this app." = "Aucun autre fichier trouvé pour cette app.";
 "No project in your folders asks for this version: safe to remove." = "Aucun projet dans vos dossiers ne demande cette version : vous pouvez la supprimer.";
-"No record of use" = "Aucune utilisation connue";
 "None" = "Rien";
 "Not used by any project" = "Utilisé par aucun projet";
 "Nothing cleaned yet." = "Rien de nettoyé pour l’instant.";
@@ -223,7 +222,6 @@
 "Sweep never scans, cleans or uninstalls what is in this list, even in automatic cleans. A folder protects everything inside it." = "Sweep n’analyse, ne nettoie et ne désinstalle jamais ce qui est dans cette liste, même en automatique. Un dossier protège tout son contenu.";
 "Sweep speaks" = "Langue de Sweep";
 "Sweep starts quietly in the menu bar, without opening its window." = "Sweep démarre discrètement dans la barre des menus, sans ouvrir sa fenêtre.";
-"Sweep ticks the safest items for you. Review the rest and tick what you don't need." = "Sweep coche pour vous les éléments les plus sûrs. Vérifiez le reste et cochez ce qui ne sert plus.";
 "Sweep, disk almost full" = "Sweep, disque presque plein";
 "Sweep, update available" = "Sweep, mise à jour disponible";
 "System, developer and project junk" = "Système, développement et projets";
@@ -272,8 +270,6 @@
 "e.g. 90, 1h30, 1:30" = "ex. 90, 1h30, 1:30";
 "edited %@" = "modifié %@";
 "found so far" = "trouvés";
-"found · %@" = "trouvés · %@";
-"found, %@ selected" = "trouvés, dont %@ sélectionnés";
 "macOS did not let Sweep replace itself. Download the new version instead." = "macOS n’a pas laissé Sweep se remplacer. Téléchargez plutôt la nouvelle version.";
 "macOS is waiting for your approval. Turn Sweep on in Login Items." = "macOS attend votre accord. Activez Sweep dans les éléments d’ouverture.";
 "macOS kept %@" = "macOS a gardé %@";
@@ -350,3 +346,19 @@
 "pnpm store" = "Stock pnpm";
 "uv cache" = "Cache uv";
 "Network" = "Réseau";
+"Emptying…" = "Vidage…";
+"Empty Trash" = "Vider la Corbeille";
+"Empty the Trash?" = "Vider la Corbeille ?";
+"Everything in the Trash, %@, is deleted for good. You can't undo this." = "Tout ce qui est dans la Corbeille (%@) sera supprimé définitivement. Impossible d’annuler.";
+"Everything in the Trash is deleted for good. You can't undo this." = "Tout ce qui est dans la Corbeille sera supprimé définitivement. Impossible d’annuler.";
+"Trash emptied. %@ freed." = "Corbeille vidée. %@ libérés.";
+"Trash emptied." = "Corbeille vidée.";
+"Couldn't empty the Trash. Empty it from the Trash icon in the Dock." = "Impossible de vider la Corbeille. Videz-la depuis son icône dans le Dock.";
+"Open now" = "Ouverte en ce moment";
+"Used %@" = "Utilisée %@";
+"Last use unknown" = "Dernière utilisation inconnue";
+"ready to clean" = "prêts à nettoyer";
+"+ %@ more found. Tick what you no longer need." = "+ %@ trouvés en plus. Cochez ce qui ne sert plus.";
+"+ %@ more found. Sweep only ticks what is safe to remove; open a card to tick the rest." = "+ %@ trouvés en plus. Sweep ne coche que ce qui se supprime sans risque ; ouvrez une carte pour cocher le reste.";
+"+ %@ to review" = "+ %@ à vérifier";
+"all of it ready" = "tout est prêt";

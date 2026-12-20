@@ -76,7 +76,7 @@ struct UninstallerView: View {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 30, height: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(app.name).lineLimit(1)
-                    Text(app.lastUsed.map { L("Opened \($0.formatted(.relative(presentation: .named)))") } ?? L("No record of use"))
+                    Text(usage(app))
                         .font(.caption).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                 }
                 Spacer(minLength: 4)
@@ -233,7 +233,9 @@ struct UninstallerView: View {
                 Text(L("Could not be moved: \(o.kept.map(\.lastPathComponent).joined(separator: ", "))"))
                     .font(.callout).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center).frame(maxWidth: 380)
             }
-            if !o.removed {
+            if o.removed {
+                TrashButtons(onEmptied: model.refreshDisk).padding(.top, 6)
+            } else {
                 SecondaryButton(title: L("Show in Finder"), symbol: "magnifyingglass") {
                     NSWorkspace.shared.activateFileViewerSelecting([o.app.url])
                 }
@@ -241,6 +243,14 @@ struct UninstallerView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Open now, the Spotlight date, else the date of its own files.
+    private func usage(_ app: InstalledApp) -> String {
+        if !Uninstaller.running(app).isEmpty { return L("Open now") }
+        if let date = app.lastOpened { return L("Opened \(date.formatted(.relative(presentation: .named)))") }
+        if let date = app.lastActive { return L("Used \(date.formatted(.relative(presentation: .named)))") }
+        return L("Last use unknown")
     }
 
     // MARK: Work

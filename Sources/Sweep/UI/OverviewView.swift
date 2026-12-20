@@ -18,7 +18,7 @@ struct OverviewView: View {
             case .results: results
             case .cleaning: WorkingView(title: L("Cleaning: \(model.smartScanStep?.title ?? "")"), palette: palette)
             case .done:
-                DoneView(freed: model.smartFreed, trashed: model.smartTrashed, failures: model.smartFailures, available: model.disk.free, palette: palette) {
+                DoneView(freed: model.smartFreed, trashed: model.smartTrashed, failures: model.smartFailures, available: model.disk.free, palette: palette, onEmptied: model.refreshDisk) {
                     model.smartPhase = .idle
                 }
             }
@@ -166,10 +166,10 @@ struct OverviewView: View {
         VStack(spacing: 26) {
             Spacer()
             VStack(spacing: 6) {
-                Text(model.smartFound.formattedBytes).font(.rounded(56, .bold)).monospacedDigit()
-                Text("found, \(model.smartSelected.formattedBytes) selected").font(.title3).foregroundStyle(.white.opacity(0.75))
+                Text(model.smartSelected.formattedBytes).font(.rounded(56, .bold)).monospacedDigit()
+                Text("ready to clean").font(.title3).foregroundStyle(.white.opacity(0.75))
                 if model.smartSelected < model.smartFound {
-                    Text("Sweep ticks the safest items for you. Review the rest and tick what you don't need.")
+                    Text("+ \((model.smartFound - model.smartSelected).formattedBytes) more found. Sweep only ticks what is safe to remove; open a card to tick the rest.")
                         .font(.callout).foregroundStyle(.white.opacity(0.6))
                 }
             }
@@ -214,8 +214,8 @@ struct OverviewView: View {
                 }
                 Text(m.title).font(.headline)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(state.foundSize.formattedBytes).font(.rounded(26, .semibold)).monospacedDigit()
-                    Text(state.selectedSize == 0 ? L("Nothing selected") : L("\(state.selectedSize.formattedBytes) selected")).font(.caption).foregroundStyle(.white.opacity(0.6))
+                    Text(state.selectedSize.formattedBytes).font(.rounded(26, .semibold)).monospacedDigit()
+                    Text(state.foundSize > state.selectedSize ? L("+ \((state.foundSize - state.selectedSize).formattedBytes) to review") : L("all of it ready")).font(.caption).foregroundStyle(.white.opacity(0.6))
                 }
             }
             .padding(18)

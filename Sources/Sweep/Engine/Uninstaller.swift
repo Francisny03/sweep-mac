@@ -8,7 +8,10 @@ struct InstalledApp: Identifiable, Hashable {
     let name: String
     let bundleID: String?
     let version: String?
-    let lastUsed: Date?
+    /// When it was last opened, according to Spotlight.
+    let lastOpened: Date?
+    /// When it last wrote its own files: used when Spotlight has no date, which happens often.
+    let lastActive: Date?
 }
 
 /// Finds apps and the files they leave in the user's Library.
@@ -52,10 +55,37 @@ enum Uninstaller {
 
     private static func describe(_ url: URL) -> InstalledApp {
         let info = NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist")) as? [String: Any]
-        let used = MDItemCreateWithURL(nil, url as CFURL).flatMap { MDItemCopyAttribute($0, kMDItemLastUsedDate) } as? Date
-        return InstalledApp(url: url, name: url.deletingPathExtension().lastPathComponent,
-                            bundleID: info?["CFBundleIdentifier"] as? String,
-                            version: info?["CFBundleShortVersionString"] as? String, lastUsed: used)
+        let opened = MDItemCreateWithURL(nil, url as CFURL).flatMap { MDItemCopyAttribute($0, kMDItemLastUsedDate) } as? Date
+        let name = url.deletingPathExtension().lastPathComponent
+        let id = info?["CFBundleIdentifier"] as? String
+        return InstalledApp(url: url, name: name, bundleID: id,
+                            version: info?["CFBundleShortVersionString"] as? String, lastOpened: opened,
+                            lastActive: opened == nil ? lastActivity(name: name, bundleID: id) : nil)
+    }
+
+    /// The newest change in the files an app keeps for itself: its settings, data, caches and window state.
+    /// Only two levels deep, so it stays quick.
+    static func lastActivity(name: String, bundleID: String?, library: URL = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library")) -> Date? {
+        var places = ["Application Support/" + name]
+        if let id = bundleID, isUsable(id) {
+            places += ["Application Support/\(id)", "Preferences/\(id).plist", "Caches/\(id)", "Saved Application State/\(id).savedState"]
+        }
+        var newest: Date?
+        func note(_ url: URL) {
+            guard let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                  date <= .now else { return }
+            if newest.map({ date > $0 }) ?? true { newest = date }
+        }
+        for place in places {
+            let url = library.appendingPathComponent(place)
+            guard fm.fileExists(atPath: url.path) else { continue }
+            note(url)
+            for child in ((try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? []).prefix(200) {
+                note(child)
+                for grandchild in ((try? fm.contentsOfDirectory(at: child, includingPropertiesForKeys: nil)) ?? []).prefix(50) { note(grandchild) }
+            }
+        }
+        return newest
     }
 
     // MARK: Leftovers

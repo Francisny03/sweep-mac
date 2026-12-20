@@ -229,6 +229,7 @@ struct DoneView: View {
     let failures: Int
     let available: Int64
     let palette: Palette
+    var onEmptied: () -> Void = {}
     let onDone: () -> Void
 
     var body: some View {
@@ -251,12 +252,8 @@ struct DoneView: View {
                 }
             }
             Spacer()
-            HStack(spacing: 10) {
-                if trashed > 0 {
-                    SecondaryButton(title: L("Open Trash"), symbol: "trash") {
-                        NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
-                    }
-                }
+            VStack(spacing: 14) {
+                if trashed > 0 { TrashButtons(onEmptied: onEmptied) }
                 SecondaryButton(title: L("Done"), action: onDone)
             }
             .padding(.bottom, 36)
@@ -317,5 +314,54 @@ struct PulseRings: View {
         }
         .allowsHitTesting(false)
         .onAppear { on = true }
+    }
+}
+
+/// "Open Trash" and "Empty Trash", shown once something went to the Trash. Emptying asks first.
+struct TrashButtons: View {
+    var onEmptied: () -> Void = {}
+    @State private var confirming = false
+    @State private var size: Int64?
+    @State private var working = false
+    @State private var message: String?
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                SecondaryButton(title: L("Open Trash"), symbol: "trash", action: TrashBin.open)
+                SecondaryButton(title: working ? L("Emptying…") : L("Empty Trash"), symbol: "trash.slash") {
+                    guard !working else { return }
+                    message = nil
+                    Task {
+                        size = await Task.detached { TrashBin.size() }.value
+                        confirming = true
+                    }
+                }
+                .opacity(working ? 0.6 : 1)
+            }
+            if let message {
+                Text(message).font(.callout).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
+            }
+        }
+        .alert(L("Empty the Trash?"), isPresented: $confirming) {
+            Button(L("Empty Trash")) { Task { await empty() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(size.map { L("Everything in the Trash, \($0.formattedBytes), is deleted for good. You can't undo this.") }
+                 ?? L("Everything in the Trash is deleted for good. You can't undo this."))
+        }
+    }
+
+    private func empty() async {
+        working = true
+        CrashContext.doing("Trash", "emptying the Trash")
+        defer { working = false; CrashContext.done() }
+        let before = size
+        if await TrashBin.empty() {
+            message = before.map { L("Trash emptied. \($0.formattedBytes) freed.") } ?? L("Trash emptied.")
+            onEmptied()
+        } else {
+            message = L("Couldn't empty the Trash. Empty it from the Trash icon in the Dock.")
+        }
     }
 }

@@ -1,3 +1,4 @@
 "NSLocationWhenInUseUsageDescription" = "macOS ne donne le nom de votre réseau Wi-Fi qu’aux apps autorisées à utiliser la localisation. Sweep ne lit jamais où vous êtes.";
 "NSLocationUsageDescription" = "macOS ne donne le nom de votre réseau Wi-Fi qu’aux apps autorisées à utiliser la localisation. Sweep ne lit jamais où vous êtes.";
 "NSBluetoothAlwaysUsageDescription" = "Sweep lit le niveau de batterie de vos appareils Bluetooth connectés pour l’afficher dans le panneau de la barre des menus.";
+"NSAppleEventsUsageDescription" = "Sans accès complet au disque, Sweep demande au Finder de vider la Corbeille quand vous cliquez sur Vider la Corbeille.";

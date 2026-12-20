@@ -23,7 +23,7 @@ struct ModuleView: View {
                 WorkingView(title: L("Cleaning…"), palette: palette)
             case .done:
                 DoneView(freed: state.lastResult?.freed ?? 0, trashed: state.lastResult?.trashed ?? 0, failures: state.lastResult?.failed.count ?? 0,
-                         available: model.disk.free, palette: palette) {
+                         available: model.disk.free, palette: palette, onEmptied: model.refreshDisk) {
                     if state.groups.isEmpty { state.reset() } else { state.phase = .results }
                 }
             }
@@ -110,9 +110,14 @@ struct ReviewView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .lastTextBaseline) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(state.foundSize.formattedBytes)
+                    // The big number is what Clean removes; the rest waits for the user's decision.
+                    Text(state.selectedSize.formattedBytes)
                         .font(.rounded(40, .bold)).monospacedDigit()
-                    Text("found · \(module.title)").foregroundStyle(.white.opacity(0.7))
+                    Text("ready to clean").foregroundStyle(.white.opacity(0.75))
+                    if state.foundSize > state.selectedSize {
+                        Text("+ \((state.foundSize - state.selectedSize).formattedBytes) more found. Tick what you no longer need.")
+                            .font(.callout).foregroundStyle(.white.opacity(0.55))
+                    }
                 }
                 Spacer()
                 HStack(spacing: 8) {
