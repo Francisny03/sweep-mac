@@ -19,7 +19,21 @@ enum Main {
     }
 }
 
+/// At login, Sweep starts quietly: only the menu bar icon, no window.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard LoginItem.launchedAtLogin else { return }
+        // Hidden, not closed: the menu bar panel and the Dock icon bring it back.
+        AppWindows.main?.orderOut(nil)
+    }
+
+    /// Sweep lives in the menu bar: closing its last window must not quit it.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+
 struct SweepApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model: AppModel
     @State private var timer: FocusTimer
     private let statusBar: StatusBarController

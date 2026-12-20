@@ -11,6 +11,7 @@ A native macOS cleaner for the junk that piles up on a developer's Mac. Written 
 - **Large Files**: files over 500 MB in your home folder. These always go to the Trash.
 - **Automation**: clean on a schedule (daily, weekly or monthly) and/or when free space drops below a limit.
 - **Menu bar panel**: click ✨ for live Mac health (disk, memory pressure, battery, CPU load and temperature), Wi‑Fi with a speed test, connected Bluetooth devices and their battery, and a timer. The timer keeps running when the panel closes, shows its countdown in the menu bar, and ends with a soft "Bubble" sound played five times.
+- **Open at login**: turn it on in Settings › General › Startup. Sweep then starts quietly in the menu bar, without opening its window.
 
 ## Careful by design
 

@@ -9,9 +9,13 @@ enum AppWindows {
     static var openSettingsAction: OpenSettingsAction?
     static var closePanel: () -> Void = {}
 
+    static var main: NSWindow? {
+        NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain }
+    }
+
     static func openMain() {
         closePanel()
-        if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain }) {
+        if let window = main {
             window.makeKeyAndOrderFront(nil)
         } else {
             openWindow?(id: "main")

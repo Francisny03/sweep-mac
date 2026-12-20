@@ -5,12 +5,33 @@ struct SettingsView: View {
     @AppStorage(CrashReports.enabledKey) private var sendCrashReports = true
     @Environment(AppModel.self) private var model
     @Environment(FocusTimer.self) private var timer
+    @State private var loginItem = LoginItem.shared
 
     var body: some View {
         @Bindable var model = model
         @Bindable var timer = timer
         TabView {
             Form {
+                Section("Startup") {
+                    Toggle("Open Sweep at login", isOn: Binding(
+                        get: { loginItem.isOn },
+                        set: { loginItem.set($0) }
+                    ))
+                    if loginItem.needsApproval {
+                        HStack {
+                            Text("macOS is waiting for your approval. Turn Sweep on in Login Items.")
+                                .font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Open Login Items") { loginItem.openSystemSettings() }
+                        }
+                    } else if let error = loginItem.error {
+                        Text("Couldn't change this setting: \(error)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("Sweep starts quietly in the menu bar, without opening its window.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 Picker("When cleaning junk", selection: $model.config.deletionMode) {
                     ForEach(DeletionMode.allCases) { Text($0.label).tag($0) }
                 }
@@ -75,7 +96,11 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .tabItem { Label("Projects", systemImage: "shippingbox") }
         }
-        .frame(width: 520, height: 520)
+        .frame(width: 520, height: 560)
+        .onAppear { loginItem.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginItem.refresh()
+        }
     }
 
     private func addFolder() {
