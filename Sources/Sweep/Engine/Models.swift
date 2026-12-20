@@ -2,7 +2,7 @@ import Foundation
 
 /// The cleaning areas shown in the sidebar.
 enum Module: String, CaseIterable, Identifiable, Codable {
-    case overview, system, developer, projects, largeFiles, apps, automation
+    case overview, system, developer, projects, largeFiles, trash, apps, automation
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum Module: String, CaseIterable, Identifiable, Codable {
         case .developer: "Developer Junk"
         case .projects: "Project Cleanup"
         case .largeFiles: "Large Files"
+        case .trash: "Trash"
         case .apps: "Uninstaller"
         case .automation: "Automation"
         }
@@ -29,6 +30,7 @@ enum Module: String, CaseIterable, Identifiable, Codable {
         case .developer: "hammer"
         case .projects: "shippingbox"
         case .largeFiles: "doc.on.doc"
+        case .trash: "trash"
         case .apps: "xmark.app"
         case .automation: "clock.arrow.2.circlepath"
         }
@@ -41,6 +43,7 @@ enum Module: String, CaseIterable, Identifiable, Codable {
         case .developer: L("Xcode build data, package manager caches and SDK leftovers.")
         case .projects: L("node_modules, Flutter builds, Pods and other rebuildable folders inside your projects.")
         case .largeFiles: L("Find the biggest files in your home folder and decide what goes.")
+        case .trash: L("What you threw away, from Finder or from Sweep. It takes space until you empty it.")
         case .apps: L("Remove an app together with the files it leaves behind.")
         case .automation: L("Clean on a schedule, or automatically when your disk runs low.")
         }

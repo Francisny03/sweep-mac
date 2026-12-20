@@ -167,9 +167,13 @@ final class AppModel {
         (usage ?? disk).warmth(autoCleanGB: config.lowSpaceEnabled ? config.lowSpaceThresholdGB : nil)
     }
 
+    /// Size of the Trash for the sidebar, or nil without Full Disk Access.
+    var trashSize: Int64?
+
     func refreshDisk() {
         disk = Disk.usage()
         history = Store.loadHistory()
+        Task { trashSize = await Task.detached(priority: .utility) { TrashBin.size() }.value }
     }
 
     // MARK: Scanning

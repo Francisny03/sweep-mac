@@ -24,6 +24,7 @@ struct Palette {
         case .developer:  Palette(deep: Color(hex: 0x0A1428), mid: Color(hex: 0x14335A), bright: Color(hex: 0x22607F), accent: Color(hex: 0x6CC3BA))
         case .projects:   Palette(deep: Color(hex: 0x190D1B), mid: Color(hex: 0x401838), bright: Color(hex: 0x763256), accent: Color(hex: 0xD9776A))
         case .largeFiles: Palette(deep: Color(hex: 0x16110C), mid: Color(hex: 0x3F2E1C), bright: Color(hex: 0x715034), accent: Color(hex: 0xD8B57E))
+        case .trash:      Palette(deep: Color(hex: 0x14121A), mid: Color(hex: 0x332B3E), bright: Color(hex: 0x5A4C6B), accent: Color(hex: 0xC3B3D8))
         case .apps:       Palette(deep: Color(hex: 0x10131A), mid: Color(hex: 0x2A3442), bright: Color(hex: 0x4A5F73), accent: Color(hex: 0xA9C0D6))
         case .automation: Palette(deep: Color(hex: 0x0A1520), mid: Color(hex: 0x173447), bright: Color(hex: 0x26685A), accent: Color(hex: 0x8CC68A))
         }

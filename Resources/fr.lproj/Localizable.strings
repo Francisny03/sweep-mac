@@ -362,3 +362,8 @@
 "+ %@ more found. Sweep only ticks what is safe to remove; open a card to tick the rest." = "+ %@ trouvés en plus. Sweep ne coche que ce qui se supprime sans risque ; ouvrez une carte pour cocher le reste.";
 "+ %@ to review" = "+ %@ à vérifier";
 "all of it ready" = "tout est prêt";
+"What you threw away, from Finder or from Sweep. It takes space until you empty it." = "Ce que vous avez jeté, depuis le Finder ou depuis Sweep. Ça prend de la place tant qu’elle n’est pas vidée.";
+"macOS only lets Sweep look inside the Trash with Full Disk Access. You can still open or empty it." = "macOS ne laisse Sweep voir le contenu de la Corbeille qu’avec l’accès complet au disque. Vous pouvez quand même l’ouvrir ou la vider.";
+"Open Full Disk Access" = "Ouvrir l’accès complet au disque";
+"The Trash is empty." = "La Corbeille est vide.";
+"in the Trash" = "dans la Corbeille";

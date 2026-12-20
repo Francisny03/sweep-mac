@@ -37,6 +37,7 @@ struct RootView: View {
         case .overview: OverviewView()
         case .automation: AutomationView()
         case .apps: UninstallerView()
+        case .trash: TrashView()
         default: ModuleView(module: model.module)
         }
     }
@@ -55,6 +56,7 @@ struct Sidebar: View {
             row(.developer)
             row(.projects)
             row(.largeFiles)
+            row(.trash)
             row(.apps)
             section(L("Automatic"))
             row(.automation)
@@ -93,6 +95,9 @@ struct Sidebar: View {
                     Text(m.title).font(.body.weight(selected ? .semibold : .regular)).lineLimit(1)
                     if Module.cleanable.contains(m), model.state(m).phase == .results, model.state(m).foundSize > 0 {
                         Text(model.state(m).foundSize.formattedBytes)
+                            .font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    } else if m == .trash, let size = model.trashSize, size > 0 {
+                        Text(size.formattedBytes)
                             .font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     }
                 }
