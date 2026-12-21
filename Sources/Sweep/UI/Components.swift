@@ -319,11 +319,16 @@ struct PulseRings: View {
 
 /// "Open Trash" and "Empty Trash", shown once something went to the Trash. Emptying asks first.
 struct TrashButtons: View {
+    /// True when the Trash is known to be empty: nothing to empty. Unknown (no Full Disk Access) keeps the button on.
+    var isEmpty = false
     var onEmptied: () -> Void = {}
     @State private var confirming = false
     @State private var size: Int64?
     @State private var working = false
     @State private var message: String?
+    /// Set once this button emptied the Trash, for screens that don't watch the Trash themselves.
+    @State private var emptied = false
+    private var nothingToEmpty: Bool { isEmpty || emptied }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -337,11 +342,17 @@ struct TrashButtons: View {
                         confirming = true
                     }
                 }
-                .opacity(working ? 0.6 : 1)
+                .disabled(nothingToEmpty || working)
+                .opacity(nothingToEmpty ? 0.4 : working ? 0.6 : 1)
+                .help(nothingToEmpty ? L("The Trash is empty.") : "")
             }
             if let message {
                 Text(message).font(.callout).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
             }
+        }
+        // Something new in the Trash (thrown away in Finder, say): it can be emptied again.
+        .onChange(of: isEmpty) { _, empty in
+            if !empty { emptied = false; message = nil }
         }
         .alert(L("Empty the Trash?"), isPresented: $confirming) {
             Button(L("Empty Trash")) { Task { await empty() } }
@@ -359,6 +370,7 @@ struct TrashButtons: View {
         let before = size
         if await TrashBin.empty() {
             message = before.map { L("Trash emptied. \($0.formattedBytes) freed.") } ?? L("Trash emptied.")
+            emptied = true
             onEmptied()
         } else {
             message = L("Couldn't empty the Trash. Empty it from the Trash icon in the Dock.")

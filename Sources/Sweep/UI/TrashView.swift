@@ -24,7 +24,7 @@ struct TrashView: View {
                 .glass()
             HStack {
                 Spacer()
-                TrashButtons { Task { await load() } }
+                TrashButtons(isEmpty: items?.isEmpty == true) { Task { await load() } }
                 Spacer()
             }
         }
