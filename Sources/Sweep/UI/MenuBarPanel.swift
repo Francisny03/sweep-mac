@@ -441,7 +441,7 @@ struct MenuBarPanel: View {
 
     private var footer: some View {
         HStack {
-            FooterIcon(symbol: "power", help: L("Quit Sweep")) { NSApp.terminate(nil) }
+            FooterIcon(symbol: "power", help: L("Quit Sweep")) { NSApp.quitClosingSheets() }
             Spacer()
             Button { show(.overview) } label: {
                 Text("Open Sweep").font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.9))

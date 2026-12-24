@@ -93,7 +93,7 @@ struct UpdateCard: View {
                     .font(.rounded(12.5))
                     .foregroundStyle(.white.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     Button("What's new") {
                         AppWindows.openMain()
                         updates.showWhatsNew = true
@@ -102,15 +102,21 @@ struct UpdateCard: View {
                     .pointerStyle(.link)
                     .underline(color: .white.opacity(0.45))
                     Spacer(minLength: 0)
-                    Button("Later", action: updates.later)
-                        .buttonStyle(.plain)
-                        .pointerStyle(.link)
-                        .foregroundStyle(.white.opacity(0.85))
-                        .padding(.horizontal, 6)
+                    // Too late to postpone once the update has started.
+                    if !updates.isInstalling {
+                        Button("Later", action: updates.later)
+                            .buttonStyle(.plain)
+                            .pointerStyle(.link)
+                            .foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
                     Button(action: updates.install) {
                         Text(updateTitle)
+                            .lineLimit(1)
+                            .fixedSize()
                             .foregroundStyle(Color.updateDeep)
-                            .padding(.horizontal, 14).padding(.vertical, 6)
+                            .padding(.horizontal, 11).padding(.vertical, 6)
                             .background(.white, in: Capsule())
                     }
                     .buttonStyle(.plain)

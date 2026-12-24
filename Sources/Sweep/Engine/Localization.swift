@@ -48,6 +48,16 @@ enum Relaunch {
         p.arguments = ["-c", "while /bin/kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$2\"",
                        "sweep", "\(getpid())", Bundle.main.bundlePath]
         guard (try? p.run()) != nil else { return }
-        NSApp.terminate(nil)
+        NSApp.quitClosingSheets()
+    }
+}
+
+extension NSApplication {
+    /// macOS ignores a request to quit while a sheet is open (What's new, a confirmation): close them first.
+    func quitClosingSheets() {
+        for window in windows {
+            for sheet in window.sheets.reversed() { window.endSheet(sheet, returnCode: .cancel) }
+        }
+        terminate(nil)
     }
 }
