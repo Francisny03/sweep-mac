@@ -1,7 +1,8 @@
 #!/bin/zsh
 # Builds Sweep.app (release, Intel + Apple Silicon) into ./dist.
 #   --install  also copies it to /Applications
-#   --dmg      also makes dist/Sweep.dmg to share
+#   --dmg      also makes dist/Sweep.dmg to share, and sends its debug symbols to Sentry
+#              (sign in once with: npx -y sentry@4 auth login)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -53,6 +54,31 @@ PLIST
 codesign --force --deep --sign - "$APP"
 echo "Built $APP"
 
+# Crash reports show function names only when Sentry has the symbols of that exact build.
+# A failed upload never stops the build: the symbols stay in dist/symbols to send later.
+upload_symbols() {
+  local version symbols target=reveurs-professionnels/sweep-mac
+  version=$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")
+  symbols=dist/symbols/$version
+  if [[ ! -d "${BIN:h}/Sweep.dSYM" ]]; then
+    echo "WARNING: no debug symbols found, nothing sent to Sentry" >&2
+    return 0
+  fi
+  rm -rf "$symbols/Sweep.dSYM"
+  mkdir -p "$symbols"
+  cp -R "${BIN:h}/Sweep.dSYM" "$symbols/"
+  if [[ "$(dwarfdump --uuid "$symbols/Sweep.dSYM" | awk '{print $2}' | sort)" != "$(dwarfdump --uuid "$APP/Contents/MacOS/Sweep" | awk '{print $2}' | sort)" ]]; then
+    echo "WARNING: the debug symbols do not match this build, nothing sent to Sentry" >&2
+    return 0
+  fi
+  if npx -y sentry@4 debug-file upload "$target" "$symbols" --type dsym --wait=120 </dev/null; then
+    echo "Sent the debug symbols of $version to Sentry"
+  else
+    echo "WARNING: debug symbols not sent to Sentry. To send them later:" >&2
+    echo "  npx -y sentry@4 debug-file upload $target $symbols --type dsym" >&2
+  fi
+}
+
 for arg in "$@"; do
   case "$arg" in
     --install)
@@ -68,6 +94,7 @@ for arg in "$@"; do
       hdiutil create -volname "Sweep" -srcfolder "$STAGE" -ov -format UDZO dist/Sweep.dmg >/dev/null
       rm -rf "$STAGE"
       echo "Built dist/Sweep.dmg"
+      upload_symbols
       ;;
   esac
 done

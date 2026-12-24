@@ -48,7 +48,7 @@ Needs the Xcode command line tools.
 ```bash
 ./scripts/build-app.sh            # builds dist/Sweep.app (Intel + Apple Silicon)
 ./scripts/build-app.sh --install  # also copies it to /Applications
-./scripts/build-app.sh --dmg      # also makes dist/Sweep.dmg
+./scripts/build-app.sh --dmg      # also makes dist/Sweep.dmg and sends its debug symbols to Sentry
 ```
 
 ## Translations
