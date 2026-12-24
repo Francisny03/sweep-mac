@@ -19,6 +19,7 @@ enum CrashReports {
 
     static func start() {
         guard isEnabled, !SentrySDK.isEnabled else { return }
+        let isAutoClean = CommandLine.arguments.contains("--auto")
         SentrySDK.start { options in
             options.dsn = dsn
             options.releaseName = "sweep@" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")
@@ -30,6 +31,8 @@ enum CrashReports {
             options.enableNetworkTracking = false
             options.enableCaptureFailedRequests = false
             options.maxBreadcrumbs = 0
+            // The automatic clean has no window and its main thread waits for the clean to end: that is not a freeze.
+            options.enableAppHangTracking = !isAutoClean
             options.beforeSend = { event in
                 // The Mac's name and the user's home folder must never leave the Mac.
                 event.serverName = nil
@@ -49,7 +52,7 @@ enum CrashReports {
                 return event
             }
         }
-        CrashContext.mode(CommandLine.arguments.contains("--auto") ? "Automatic clean (no window)" : "App")
+        CrashContext.mode(isAutoClean ? "Automatic clean (no window)" : "App")
         CrashContext.screen("Launch")
         CrashContext.doing("Launch", "starting Sweep")
     }

@@ -33,6 +33,8 @@ Search examples in the issue list: `kind:Crash`, `area:"Developer Junk"`, `actio
 - When a report is sent, `CrashSummary` reads those tags and the failure kind, and writes `kind`, `issue` and the "What happened" section. The impact comes from a small table per area (scan, clean, automation, menu bar, timer, updates).
 - To label a new feature: call `CrashContext.doing("<Area>", "<doing something>")` when it starts and `CrashContext.done()` when it ends, and add a line for its area in `CrashSummary.impact`.
 
+Freezes are only reported for the main app. The automatic clean has no window, and its main thread waits on purpose until the clean ends.
+
 ## What is never sent
 
 No file names or paths (the home folder becomes `~`), no Mac name, no user name, no breadcrumbs. Users can turn reports off in **Settings › General › Privacy**.
